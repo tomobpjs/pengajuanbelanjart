@@ -3,590 +3,1727 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitoring Sarpras RSU Dadi Keluarga</title>
+    <title>SIM-LOGISTIK RS | Perencanaan & Realisasi Non-Obat</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- Firebase SDK (Compat mode untuk stabilitas) -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Monthly Realization Graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-        
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f1f5f9;
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
         }
 
-        .tab-active {
-            border-bottom: 3px solid #1e40af;
-            color: #1e40af;
-            font-weight: 700;
-        }
-
-        @media print {
-            .no-print { display: none !important; }
-            body { background: white !important; padding: 0 !important; }
-            main { box-shadow: none !important; border: none !important; max-width: 100% !important; margin: 0 !important; }
-            .report-page { border: none !important; box-shadow: none !important; padding: 0 !important; }
-            .page-break { page-break-before: always; }
-        }
-
-        .report-table th, .report-table td {
-            border: 1px solid black;
-            padding: 8px 10px;
-            font-size: 11px;
-        }
-
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
+        /* Custom Excel-like Input Styling */
+        .excel-input {
             width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.5);
-            z-index: 50;
-            align-items: center;
-            justify-content: center;
+            padding: 0.45rem 0.65rem;
+            font-size: 0.8125rem;
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 0.5rem;
+            transition: all 0.15s ease;
         }
-        .modal.active { display: flex; }
+        .excel-input:hover {
+            background-color: #ffffff;
+            border-color: #cbd5e1;
+        }
+        .excel-input:focus {
+            outline: none;
+            background-color: #ffffff;
+            border-color: #0d9488;
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+        }
 
-        .loading-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(255,255,255,0.95);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print Media Query for Clean Report Output */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            #sidebar, header, #toast-container, .no-print {
+                display: none !important;
+            }
+            main {
+                padding: 0 !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+            #view-rekap-laporan {
+                display: block !important;
+            }
+            #printable-area {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+            .h-screen {
+                height: auto !important;
+            }
+            .overflow-hidden, .overflow-y-auto, .overflow-x-auto {
+                overflow: visible !important;
+            }
         }
     </style>
 </head>
-<body class="p-2 md:p-6">
+<body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
 
-    <!-- Loading Screen -->
-    <div id="loader" class="loading-overlay">
-        <div class="text-blue-900 font-bold text-center p-6 bg-white rounded-2xl shadow-xl border border-blue-100">
-            <div class="w-12 h-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p class="text-lg">Menghubungkan ke Cloud...</p>
-            <div id="error-container" class="hidden mt-4 p-4 bg-red-50 border border-red-200 rounded-lg text-left">
-                <p class="text-xs font-bold text-red-700 uppercase mb-1">Terjadi Kesalahan Koneksi:</p>
-                <p id="error-message" class="text-[10px] font-normal text-red-600 italic"></p>
-                <p class="text-[9px] text-gray-500 mt-2 font-normal leading-relaxed">
-                    <b>Solusi:</b><br>
-                    1. Buka Firebase Console > Authentication.<br>
-                    2. Aktifkan (Enable) <b>Anonymous Sign-in</b>.<br>
-                    3. Pastikan domain ini sudah terdaftar di Authorized Domains.
-                </p>
-            </div>
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Reusable Modal Overlay -->
+    <div id="app-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 transition-opacity">
+        <div id="modal-content" class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 transform transition-all">
+            <!-- Modal Body Injected via JS -->
         </div>
     </div>
 
-    <!-- Modal Update Tindak Lanjut -->
-    <div id="modal-update" class="modal no-print">
-        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-md mx-4">
-            <h3 class="text-lg font-bold text-blue-900 mb-4">Update Tindak Lanjut</h3>
-            <input type="hidden" id="edit-id">
-            <div class="mb-4">
-                <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Temuan</p>
-                <p id="edit-temuan-text" class="text-sm italic text-gray-700 bg-gray-50 p-2 rounded border"></p>
-            </div>
-            <div class="mb-4">
-                <label class="block text-xs font-bold mb-1 uppercase">Tindak Lanjut / Perbaikan</label>
-                <textarea id="edit-tindakan" class="w-full p-2 border rounded text-sm h-24" placeholder="Jelaskan perbaikan yang telah dilakukan..."></textarea>
-            </div>
-            <div class="mb-6">
-                <label class="block text-xs font-bold mb-1 uppercase">Status Akhir</label>
-                <select id="edit-status" class="w-full p-2 border rounded bg-white text-sm font-bold">
-                    <option value="Belum Selesai">Belum Selesai (Proses)</option>
-                    <option value="Selesai">Selesai (Tuntas)</option>
-                </select>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button onclick="closeModal()" class="px-4 py-2 text-sm font-bold text-gray-500">Batal</button>
-                <button onclick="submitUpdate()" class="bg-blue-800 text-white px-6 py-2 rounded-lg font-bold text-sm">UPDATE DATA</button>
-            </div>
-        </div>
-    </div>
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden backdrop-blur-xs"></div>
 
-    <header class="bg-white border-b-4 border-blue-900 p-6 shadow-sm mb-6 no-print flex flex-col md:flex-row justify-between items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold text-blue-900 tracking-tight uppercase">RSU Dadi Keluarga</h1>
-            <p class="text-xs font-semibold text-gray-500 uppercase tracking-widest text-center md:text-left">Monitoring Sarpras Purwokerto</p>
-        </div>
-        <div class="text-center md:text-right">
-            <p class="text-sm font-bold text-blue-800">Bagian Rumah Tangga</p>
-            <p class="text-[10px] font-black text-emerald-700 uppercase tracking-tighter">● Online Cloud System</p>
-        </div>
-    </header>
-
-    <main class="max-w-6xl mx-auto bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+    <div class="flex h-screen overflow-hidden">
         
-        <nav class="flex border-b bg-gray-50 overflow-x-auto no-print">
-            <button onclick="switchTab('dashboard')" id="btn-dashboard" class="px-6 py-4 tab-active whitespace-nowrap">Dashboard</button>
-            <button onclick="switchTab('input')" id="btn-input" class="px-6 py-4 whitespace-nowrap">Input Monitoring</button>
-            <button onclick="switchTab('database')" id="btn-database" class="px-6 py-4 whitespace-nowrap">Database</button>
-            <button onclick="switchTab('history')" id="btn-history" class="px-6 py-4 whitespace-nowrap">History</button>
-            <button onclick="switchTab('ringkasan')" id="btn-ringkasan" class="px-6 py-4 whitespace-nowrap text-blue-700 font-bold border-l bg-blue-50/30">Lap: Ringkasan</button>
-            <button onclick="switchTab('logtemuan')" id="btn-logtemuan" class="px-6 py-4 whitespace-nowrap text-blue-800 font-bold bg-blue-50/30">Lap: Log Detail</button>
-            <button onclick="switchTab('ruangan')" id="btn-ruangan" class="px-6 py-4 whitespace-nowrap">Master Ruangan</button>
-        </nav>
-
-        <div class="p-6">
-            <!-- DASHBOARD -->
-            <div id="view-dashboard" class="tab-content">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                    <div class="bg-blue-600 text-white p-6 rounded-lg shadow">
-                        <h4 class="text-xs font-bold uppercase opacity-80">Total Temuan</h4>
-                        <p id="dash-total" class="text-4xl font-black mt-2">0</p>
+        <!-- Left Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-72 bg-slate-900 text-white flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shadow-xl shrink-0">
+            <!-- Brand Header -->
+            <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-teal-500/25">
+                        <i class="fa-solid fa-hospital-user"></i>
                     </div>
-                    <div class="bg-emerald-600 text-white p-6 rounded-lg shadow">
-                        <h4 class="text-xs font-bold uppercase opacity-80">Selesai</h4>
-                        <p id="dash-selesai" class="text-4xl font-black mt-2">0</p>
-                    </div>
-                    <div class="bg-amber-500 text-white p-6 rounded-lg shadow">
-                        <h4 class="text-xs font-bold uppercase opacity-80">Proses</h4>
-                        <p id="dash-proses" class="text-4xl font-black mt-2">0</p>
+                    <div>
+                        <h1 class="font-bold text-base tracking-wide text-white leading-tight">SIM-LOGISTIK</h1>
+                        <p class="text-[11px] text-teal-400 font-medium">Rumah Sakit Non-Obat</p>
                     </div>
                 </div>
-                <div class="bg-blue-50 border border-blue-100 p-6 rounded-xl text-center">
-                    <h3 class="font-bold text-blue-900 mb-4 uppercase text-sm">Persentase Kelayakan Sarana Prasarana</h3>
-                    <div class="w-full bg-gray-200 rounded-full h-12 overflow-hidden border-2 border-white shadow-inner relative">
-                        <div id="dash-progress" class="bg-blue-600 h-full transition-all duration-1000 flex items-center justify-center text-white font-black text-sm" style="width: 0%">0%</div>
-                    </div>
-                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
             </div>
 
-            <!-- INPUT FORM -->
-            <div id="view-input" class="tab-content hidden">
-                <form id="form-entry" class="max-w-3xl mx-auto bg-gray-50 p-8 rounded-xl border">
-                    <h2 class="text-xl font-bold text-blue-900 mb-6 border-b pb-2">Input Monitoring</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="flex flex-col">
-                            <label class="text-xs font-bold mb-1">TANGGAL CEK</label>
-                            <input type="date" id="in-tgl" class="p-2 border rounded shadow-sm" required>
+            <!-- Live Connection Badge -->
+            <div class="px-6 py-3 bg-slate-800/40 border-b border-slate-800/80 flex items-center justify-between text-xs">
+                <span class="text-slate-400">Status Server:</span>
+                <span class="flex items-center gap-2 font-medium text-slate-200">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="status-text">Menghubungkan...</span>
+                </span>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav class="flex-1 px-4 py-5 space-y-1.5 overflow-y-auto">
+                <p class="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Menu Utama</p>
+                
+                <button onclick="switchTab('input-barang')" id="nav-input-barang" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium transition-all bg-teal-600 text-white shadow-lg shadow-teal-600/20">
+                    <i class="fa-solid fa-file-circle-plus w-5 text-center text-base"></i>
+                    <span>Input Barang</span>
+                </button>
+
+                <button onclick="switchTab('database-rencana')" id="nav-database-rencana" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <i class="fa-solid fa-database w-5 text-center text-base"></i>
+                    <span>Database Rencana</span>
+                    <span id="badge-total-rencana" class="ml-auto bg-slate-800 text-slate-300 text-xs py-0.5 px-2 rounded-full font-semibold">0</span>
+                </button>
+
+                <button onclick="switchTab('tindak-lanjut')" id="nav-tindak-lanjut" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <i class="fa-solid fa-list-check w-5 text-center text-base"></i>
+                    <span>Tindak Lanjut</span>
+                    <span id="badge-pending" class="ml-auto bg-amber-500/20 text-amber-400 text-xs py-0.5 px-2 rounded-full font-semibold">0</span>
+                </button>
+
+                <p class="px-4 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Laporan & Analitik</p>
+
+                <button onclick="switchTab('rekap-laporan')" id="nav-rekap-laporan" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <i class="fa-solid fa-print w-5 text-center text-base"></i>
+                    <span>Rekap & Cetak</span>
+                </button>
+
+                <button onclick="switchTab('database-realisasi')" id="nav-database-realisasi" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                    <i class="fa-solid fa-chart-column w-5 text-center text-base"></i>
+                    <span>Database Realisasi</span>
+                    <span id="badge-realisasi" class="ml-auto bg-emerald-500/20 text-emerald-400 text-xs py-0.5 px-2 rounded-full font-semibold">0</span>
+                </button>
+            </nav>
+
+            <!-- Footer Info -->
+            <div class="p-4 border-t border-slate-800">
+                <div class="bg-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400">
+                    <div class="flex items-center gap-2 text-slate-200 font-medium mb-1">
+                        <i class="fa-solid fa-shield-halved text-teal-400"></i>
+                        <span>Instalasi Rumah Tangga</span>
+                    </div>
+                    <p class="text-[11px] leading-relaxed">Sistem terintegrasi untuk pengadaan sarana, ATK, linen, dan logistik non-medis.</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col h-screen overflow-hidden">
+            
+            <!-- Top Header -->
+            <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-sm z-10">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 hover:text-teal-600 p-2 rounded-lg bg-slate-100">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+                    <div>
+                        <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-800">Input Rencana Pembelanjaan</h2>
+                        <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Tambahkan item kebutuhan logistik non-obat dalam format tabel dinamis</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex flex-col text-right mr-2">
+                        <span class="text-xs font-semibold text-slate-700" id="current-date-display">Memuat tanggal...</span>
+                        <span class="text-[11px] text-teal-600 font-medium">Unit Logistik & Rumah Tangga</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 font-semibold">
+                        RT
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dynamic Views Container -->
+            <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+                
+                <!-- ========================================== -->
+                <!-- TAB 1: INPUT BARANG (EXCEL-LIKE TABLE)     -->
+                <!-- ========================================== -->
+                <section id="view-input-barang" class="view-section space-y-6">
+                    <!-- Info Banner -->
+                    <div class="bg-gradient-to-r from-teal-600 to-emerald-600 rounded-2xl p-6 text-white shadow-lg shadow-teal-600/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-lg font-semibold flex items-center gap-2">
+                                <i class="fa-solid fa-table-cells"></i> Lembar Kerja Pengajuan Barang
+                            </h3>
+                            <p class="text-teal-100 text-xs sm:text-sm mt-1">Isi data langsung pada sel tabel di bawah ini. Anda dapat menambah banyak baris sekaligus sebelum menyimpan ke database.</p>
                         </div>
-                        <div class="flex flex-col">
-                            <label class="text-xs font-bold mb-1">RUANGAN</label>
-                            <select id="in-room" class="p-2 border rounded shadow-sm" required></select>
+                        <button onclick="addExcelRow()" class="bg-white text-teal-700 hover:bg-teal-50 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 shrink-0">
+                            <i class="fa-solid fa-plus"></i> Tambah Baris Barang
+                        </button>
+                    </div>
+
+                    <!-- Excel Table Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-amber-50/70 border-b border-amber-100 flex items-center justify-between text-xs text-amber-800 sm:hidden">
+                            <span><i class="fa-solid fa-arrows-left-right mr-1.5"></i>Geser tabel ke samping untuk mengisi kolom lainnya</span>
                         </div>
-                        <div class="flex flex-col md:col-span-2">
-                            <label class="text-xs font-bold mb-1">TEMUAN KERUSAKAN</label>
-                            <textarea id="in-temuan" class="p-2 border rounded h-24" placeholder="Tuliskan temuan..." required></textarea>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse min-w-[1050px]">
+                                <thead>
+                                    <tr class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        <th class="py-3.5 px-3 text-center w-12">No</th>
+                                        <th class="py-3.5 px-3 w-40">Tgl Pengajuan <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 min-w-[220px]">Nama Barang Logistik <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 w-44">Est. Harga Satuan (Rp) <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 w-28 text-center">Jumlah <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 w-44 bg-teal-50/50 text-teal-800">Total Harga (Otomatis)</th>
+                                        <th class="py-3.5 px-3 w-48">Distributor / Vendor</th>
+                                        <th class="py-3.5 px-3 w-44">Unit Kerja Pemohon <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 text-center w-16">Hapus</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="excel-tbody" class="divide-y divide-slate-200 text-sm">
+                                    <!-- Dynamic rows will be injected here -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-50 border-t-2 border-slate-200 font-semibold text-slate-800">
+                                        <td colspan="5" class="py-4 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Grand Total Estimasi Pengajuan:</td>
+                                        <td class="py-4 px-3 text-teal-700 font-bold text-base" id="excel-grand-total">Rp 0</td>
+                                        <td colspan="3" class="py-4 px-4 text-right">
+                                            <button onclick="addExcelRow()" class="text-xs text-teal-600 hover:text-teal-800 font-semibold inline-flex items-center gap-1">
+                                                <i class="fa-solid fa-circle-plus"></i> Baris Baru
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
                         </div>
-                        <div class="flex flex-col">
-                            <label class="text-xs font-bold mb-1">RENCANA TINDAKAN</label>
-                            <input type="text" id="in-tindakan" class="p-2 border rounded" placeholder="Contoh: Perbaikan IPSRS">
+                        
+                        <!-- Action Bar -->
+                        <div class="p-4 sm:p-6 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="text-xs text-slate-500 flex items-center gap-2">
+                                <i class="fa-solid fa-circle-info text-teal-600"></i>
+                                <span>Pastikan kolom bertanda (<span class="text-rose-500 font-bold">*</span>) telah terisi dengan benar.</span>
+                            </div>
+                            <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                                <button onclick="resetExcelTable()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-medium transition-all">
+                                    Reset Tabel
+                                </button>
+                                <button onclick="saveAllExcelRows()" id="btn-save-excel" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-lg shadow-teal-600/25 transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                    <span>Simpan Semua Rencana</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex flex-col">
-                            <label class="text-xs font-bold mb-1">STATUS</label>
-                            <select id="in-status" class="p-2 border rounded bg-white font-bold text-blue-800">
-                                <option value="Belum Selesai">Belum Selesai (Proses)</option>
-                                <option value="Selesai">Selesai (Tuntas)</option>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 2: DATABASE RENCANA PEMBELIAN          -->
+                <!-- ========================================== -->
+                <section id="view-database-rencana" class="view-section hidden space-y-6">
+                    <!-- Summary Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Total Item Rencana</p>
+                                <h4 class="text-2xl font-bold text-slate-800" id="db-stat-items">0</h4>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Total Anggaran Rencana</p>
+                                <h4 class="text-xl font-bold text-teal-700" id="db-stat-budget">Rp 0</h4>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-building-user"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Unit Kerja Pengaju</p>
+                                <h4 class="text-2xl font-bold text-slate-800" id="db-stat-units">0</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter & Search Bar -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between items-center">
+                        <div class="relative w-full sm:w-80">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="db-search" onkeyup="renderDatabaseTable()" placeholder="Cari nama barang, distributor, unit..." class="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <select id="db-filter-unit" onchange="renderDatabaseTable()" class="w-full sm:w-48 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-white">
+                                <option value="">Semua Unit Kerja</option>
                             </select>
                         </div>
                     </div>
-                    <div class="mt-6 flex justify-end gap-3">
-                        <button type="submit" class="bg-blue-800 text-white px-8 py-2 rounded-lg font-bold shadow-lg w-full md:w-auto">SIMPAN DATA</button>
+
+                    <!-- Database Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse min-w-[1000px]">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        <th class="py-3.5 px-4 w-12 text-center">No</th>
+                                        <th class="py-3.5 px-4">Tanggal</th>
+                                        <th class="py-3.5 px-4">Nama Barang</th>
+                                        <th class="py-3.5 px-4 text-right">Harga Satuan</th>
+                                        <th class="py-3.5 px-4 text-center">Qty</th>
+                                        <th class="py-3.5 px-4 text-right">Total Rencana</th>
+                                        <th class="py-3.5 px-4">Distributor</th>
+                                        <th class="py-3.5 px-4">Unit Kerja</th>
+                                        <th class="py-3.5 px-4 text-center w-28">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="db-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                </form>
-            </div>
+                </section>
 
-            <!-- DATABASE -->
-            <div id="view-database" class="tab-content hidden">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="font-bold text-blue-900 uppercase">Database Cloud</h2>
-                    <button onclick="exportTableToExcel('db-table', 'Database_Monitoring')" class="bg-emerald-700 text-white px-4 py-1.5 rounded text-xs font-bold">Export Excel</button>
-                </div>
-                <div class="overflow-x-auto border rounded-lg">
-                    <table id="db-table" class="w-full text-xs text-left">
-                        <thead class="bg-blue-900 text-white uppercase">
-                            <tr>
-                                <th class="p-3 border">No</th>
-                                <th class="p-3 border">Tgl</th>
-                                <th class="p-3 border">Ruangan</th>
-                                <th class="p-3 border">Temuan</th>
-                                <th class="p-3 border">Status</th>
-                                <th class="p-3 border text-center no-print">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="db-list"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- HISTORY -->
-            <div id="view-history" class="tab-content hidden">
-                <div class="max-w-md mx-auto mb-6 no-print">
-                    <label class="text-[10px] font-bold block mb-1">FILTER RUANGAN:</label>
-                    <select id="hist-room-select" onchange="renderHistory()" class="w-full p-3 border-2 border-emerald-200 rounded-lg font-bold"></select>
-                </div>
-                <div class="overflow-x-auto border rounded-lg">
-                    <table id="hist-table" class="w-full text-xs text-left">
-                        <thead class="bg-emerald-800 text-white uppercase">
-                            <tr>
-                                <th class="p-3 border">No</th>
-                                <th class="p-3 border">Tanggal</th>
-                                <th class="p-3 border">Temuan</th>
-                                <th class="p-3 border">Tindakan</th>
-                                <th class="p-3 border">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="hist-list"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- SETTINGS -->
-            <div id="view-ruangan" class="tab-content hidden">
-                <div class="max-w-md mx-auto bg-gray-50 p-6 rounded border">
-                    <h2 class="font-bold mb-4 uppercase text-blue-900 border-b">Master Ruangan</h2>
-                    <div class="flex gap-2 mb-4">
-                        <input type="text" id="new-room-name" class="flex-1 p-2 border rounded" placeholder="Nama Ruangan...">
-                        <button onclick="addRoom()" class="bg-blue-800 text-white px-4 py-2 rounded font-bold">+</button>
+                <!-- ========================================== -->
+                <!-- TAB 3: TINDAK LANJUT PEMBELANJAAN          -->
+                <!-- ========================================== -->
+                <section id="view-tindak-lanjut" class="view-section hidden space-y-6">
+                    <!-- Progress Overview -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-800">Monitoring & Input Realisasi Pembelanjaan</h3>
+                                <p class="text-xs text-slate-500">Perbarui nominal realisasi pembelanjaan aktual pada setiap item rencana (tekan Enter atau klik centang untuk menyimpan).</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <select id="tl-filter-status" onchange="renderTindakLanjutTable()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-slate-50 font-medium">
+                                    <option value="all">Semua Status</option>
+                                    <option value="pending">Belum Terealisasi</option>
+                                    <option value="done">Sudah Terealisasi</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- Progress Bar -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-slate-600">Progres Item Terealisasi</span>
+                                <span class="text-teal-600" id="tl-progress-text">0% (0/0 Item)</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                                <div id="tl-progress-bar" class="bg-gradient-to-r from-teal-500 to-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
                     </div>
-                    <ul id="room-list" class="space-y-2"></ul>
-                </div>
-            </div>
 
-            <!-- LAPORAN RINGKASAN -->
-            <div id="view-ringkasan" class="tab-content hidden">
-                <div class="flex gap-2 mb-4 no-print justify-center">
-                    <select id="rpt-month-sum" class="p-2 border rounded text-xs font-bold">
-                        <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
-                        <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
-                        <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
-                        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
-                    </select>
-                    <select id="rpt-year-sum" class="p-2 border rounded text-xs font-bold"></select>
-                    <button onclick="generateReportSummary()" class="bg-blue-800 text-white px-4 py-2 rounded text-xs font-bold">LIHAT</button>
-                    <button onclick="window.print()" class="bg-gray-700 text-white px-4 py-2 rounded text-xs font-bold">CETAK</button>
-                </div>
-                <div id="report-sum-print" class="report-page bg-white p-8 border max-w-4xl mx-auto shadow-sm">
-                    <div class="text-center border-b-4 border-double border-black pb-4 mb-6">
-                        <h1 class="text-xl font-black uppercase">RSU Dadi Keluarga Purwokerto</h1>
-                        <p class="text-[9px] uppercase">Jl. Sultan Agung No. 8A, Karangklesem, Purwokerto Selatan</p>
+                    <!-- Tindak Lanjut Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse min-w-[1280px]">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        <th class="py-3.5 px-3 text-center w-12">No</th>
+                                        <th class="py-3.5 px-3">Tgl Pengajuan</th>
+                                        <th class="py-3.5 px-3">Nama Barang</th>
+                                        <th class="py-3.5 px-3 text-right">Est. Satuan</th>
+                                        <th class="py-3.5 px-3 text-center">Jml</th>
+                                        <th class="py-3.5 px-3 text-right">Total Rencana</th>
+                                        <th class="py-3.5 px-3">Distributor</th>
+                                        <th class="py-3.5 px-3">Unit Kerja</th>
+                                        <th class="py-3.5 px-3 bg-emerald-50/70 text-emerald-800 w-60">Realisasi Pembelanjaan (Rp)</th>
+                                        <th class="py-3.5 px-3 text-center w-32">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tl-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                    <h2 class="text-center font-bold underline uppercase text-sm mb-4">LAPORAN RINGKASAN KELAYAKAN SARPRAS</h2>
-                    <p class="text-center text-[10px] font-bold mb-4">PERIODE: <span id="view-period-sum">---</span></p>
-                    <table class="w-full report-table">
-                        <thead>
-                            <tr class="bg-gray-50">
-                                <th>No</th><th>Ruangan</th><th>Total Temuan</th><th>Layak</th><th>Diperbaiki</th><th>Skor</th>
-                            </tr>
-                        </thead>
-                        <tbody id="rpt-summary-body"></tbody>
-                    </table>
-                </div>
-            </div>
+                </section>
 
-            <!-- LAPORAN LOG -->
-            <div id="view-logtemuan" class="tab-content hidden">
-                <div class="flex gap-2 mb-4 no-print justify-center">
-                    <select id="rpt-month-log" class="p-2 border rounded text-xs font-bold">
-                        <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
-                        <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
-                        <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
-                        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
-                    </select>
-                    <select id="rpt-year-log" class="p-2 border rounded text-xs font-bold"></select>
-                    <button onclick="generateReportLog()" class="bg-blue-800 text-white px-4 py-2 rounded text-xs font-bold">LIHAT</button>
-                    <button onclick="window.print()" class="bg-gray-700 text-white px-4 py-2 rounded text-xs font-bold">CETAK</button>
-                </div>
-                <div id="report-log-print" class="report-page bg-white p-8 border max-w-4xl mx-auto shadow-sm">
-                    <div class="text-center border-b-4 border-double border-black pb-4 mb-6">
-                        <h1 class="text-xl font-black uppercase">RSU Dadi Keluarga Purwokerto</h1>
+                <!-- ========================================== -->
+                <!-- TAB 4: REKAPITULASI & CETAK LAPORAN        -->
+                <!-- ========================================== -->
+                <section id="view-rekap-laporan" class="view-section hidden space-y-6">
+                    <!-- Filter Controls (No Print) -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm no-print">
+                        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Filter Tanggal Spesifik</label>
+                                    <input type="date" id="rekap-filter-date" onchange="handleRekapFilterChange('date')" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Filter Bulan</label>
+                                    <select id="rekap-filter-month" onchange="handleRekapFilterChange('month')" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-white">
+                                        <option value="">-- Semua Bulan --</option>
+                                        <option value="01">Januari</option>
+                                        <option value="02">Februari</option>
+                                        <option value="03">Maret</option>
+                                        <option value="04">April</option>
+                                        <option value="05">Mei</option>
+                                        <option value="06">Juni</option>
+                                        <option value="07">Juli</option>
+                                        <option value="08">Agustus</option>
+                                        <option value="09">September</option>
+                                        <option value="10">Oktober</option>
+                                        <option value="11">November</option>
+                                        <option value="12">Desember</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Filter Tahun</label>
+                                    <select id="rekap-filter-year" onchange="handleRekapFilterChange('year')" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-white">
+                                        <option value="">-- Semua Tahun --</option>
+                                        <!-- Populated dynamically -->
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2.5 shrink-0">
+                                <button onclick="resetRekapFilter()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-all">
+                                    Reset Filter
+                                </button>
+                                <button onclick="window.print()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-md transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-print"></i> Cetak Laporan
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <h2 class="text-center font-bold underline uppercase text-sm mb-6">LOG DETAIL TEMUAN KERUSAKAN</h2>
-                    <table class="w-full report-table">
-                        <thead>
-                            <tr class="bg-gray-50">
-                                <th>No</th><th>Tgl</th><th>Unit</th><th>Temuan</th><th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="rpt-detail-body"></tbody>
-                    </table>
-                </div>
-            </div>
+
+                    <!-- Printable Report Sheet -->
+                    <div id="printable-area" class="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm">
+                        
+                        <!-- Report Letterhead / Kop -->
+                        <div class="border-b-2 border-slate-800 pb-5 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+                            <div class="flex items-center gap-4">
+                                <div class="w-14 h-14 rounded-xl bg-teal-700 text-white flex items-center justify-center text-2xl font-bold shrink-0">
+                                    <i class="fa-solid fa-hospital"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 uppercase tracking-wide">Instalasi Logistik & Rumah Tangga</h2>
+                                    <p class="text-xs sm:text-sm font-semibold text-teal-700">LAPORAN REKAPITULASI RENCANA & REALISASI PEMBELANJAAN NON-OBAT</p>
+                                    <p class="text-xs text-slate-500 mt-0.5" id="rekap-periode-label">Periode: Semua Data Terdaftar</p>
+                                </div>
+                            </div>
+                            <div class="text-xs text-slate-500 sm:text-right">
+                                <p>Dicetak pada:</p>
+                                <p class="font-semibold text-slate-700" id="print-timestamp">-</p>
+                            </div>
+                        </div>
+
+                        <!-- Report Table -->
+                        <div class="overflow-x-auto mb-10">
+                            <table class="w-full text-left border-collapse border border-slate-300 text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
+                                        <th class="py-2.5 px-3 border border-slate-300 text-center w-10">No</th>
+                                        <th class="py-2.5 px-3 border border-slate-300">Tanggal</th>
+                                        <th class="py-2.5 px-3 border border-slate-300">Nama Barang</th>
+                                        <th class="py-2.5 px-3 border border-slate-300">Unit Kerja</th>
+                                        <th class="py-2.5 px-3 border border-slate-300">Distributor</th>
+                                        <th class="py-2.5 px-3 border border-slate-300 text-center">Qty</th>
+                                        <th class="py-2.5 px-3 border border-slate-300 text-right">Rencana (Rp)</th>
+                                        <th class="py-2.5 px-3 border border-slate-300 text-right">Realisasi Terpakai (Rp)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rekap-tbody" class="divide-y divide-slate-200">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-100 font-bold text-slate-900">
+                                        <td colspan="6" class="py-3 px-3 border border-slate-300 text-right uppercase text-xs">Total Keseluruhan :</td>
+                                        <td class="py-3 px-3 border border-slate-300 text-right" id="rekap-foot-rencana">Rp 0</td>
+                                        <td class="py-3 px-3 border border-slate-300 text-right text-teal-800" id="rekap-foot-realisasi">Rp 0</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <!-- Signature Section (Left: Rumah Tangga, Right: Manager Umum) -->
+                        <div class="grid grid-cols-2 gap-8 pt-6 mt-8 text-center text-xs sm:text-sm text-slate-800 break-inside-avoid">
+                            <!-- Left Signature -->
+                            <div class="flex flex-col items-center">
+                                <p class="text-slate-600 mb-1">Mengetahui / Dibuat Oleh,</p>
+                                <p class="font-bold text-slate-900">Rumah Tangga</p>
+                                <div class="h-24 w-48 border-b border-slate-400 my-2 flex items-end justify-center pb-1">
+                                    <span class="text-[10px] text-slate-300 italic no-print">(Tanda Tangan & Stempel)</span>
+                                </div>
+                                <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
+                                <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
+                            </div>
+
+                            <!-- Right Signature -->
+                            <div class="flex flex-col items-center">
+                                <p class="text-slate-600 mb-1">Menyetujui,</p>
+                                <p class="font-bold text-slate-900">Manager Umum</p>
+                                <div class="h-24 w-48 border-b border-slate-400 my-2 flex items-end justify-center pb-1">
+                                    <span class="text-[10px] text-slate-300 italic no-print">(Tanda Tangan & Stempel)</span>
+                                </div>
+                                <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
+                                <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 5: DATABASE REALISASI & GRAFIK BULANAN -->
+                <!-- ========================================== -->
+                <section id="view-database-realisasi" class="view-section hidden space-y-6">
+                    <!-- Filter & Summary Header -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-teal-600"></i> Analisis & Database Realisasi Pembelanjaan
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Pantau daftar barang yang sudah terealisasi beserta grafik tren serapan anggaran tiap bulan.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div>
+                                <select id="realisasi-filter-month" onchange="renderDatabaseRealisasi()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-slate-50 font-medium">
+                                    <option value="">Semua Bulan</option>
+                                    <option value="01">Januari</option>
+                                    <option value="02">Februari</option>
+                                    <option value="03">Maret</option>
+                                    <option value="04">April</option>
+                                    <option value="05">Mei</option>
+                                    <option value="06">Juni</option>
+                                    <option value="07">Juli</option>
+                                    <option value="08">Agustus</option>
+                                    <option value="09">September</option>
+                                    <option value="10">Oktober</option>
+                                    <option value="11">November</option>
+                                    <option value="12">Desember</option>
+                                </select>
+                            </div>
+                            <div>
+                                <select id="realisasi-filter-year" onchange="renderDatabaseRealisasi()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-slate-50 font-medium">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+                            <button onclick="resetRealisasiFilter()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-sm font-medium transition-all">
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-money-bill-trend-up"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Total Realisasi Terpakai</p>
+                                <h4 class="text-xl font-bold text-emerald-700" id="real-stat-total">Rp 0</h4>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-check-double"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Jumlah Item Terealisasi</p>
+                                <h4 class="text-2xl font-bold text-slate-800" id="real-stat-count">0 Item</h4>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500 font-medium">Selisih Efisiensi (Rencana vs Realisasi)</p>
+                                <h4 class="text-lg font-bold text-indigo-700" id="real-stat-diff">Rp 0</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Spending Chart Card -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-800">Grafik Pembelanjaan Terealisasi Tiap Bulan</h4>
+                                <p class="text-xs text-slate-500" id="chart-year-subtitle">Tahun Anggaran Berjalan (Perbandingan Rencana vs Realisasi)</p>
+                            </div>
+                            <div class="flex items-center gap-4 text-xs font-medium">
+                                <span class="flex items-center gap-1.5 text-slate-600">
+                                    <span class="w-3 h-3 rounded-sm bg-teal-600 inline-block"></span> Realisasi Aktual
+                                </span>
+                                <span class="flex items-center gap-1.5 text-slate-600">
+                                    <span class="w-3 h-3 rounded-sm bg-slate-300 inline-block"></span> Estimasi Rencana
+                                </span>
+                            </div>
+                        </div>
+                        <div class="relative h-72 w-full">
+                            <canvas id="monthlyRealisasiChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Realized Items Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <h4 class="text-sm font-bold text-slate-800">Daftar Rincian Barang Terealisasi</h4>
+                            <span class="text-xs font-medium text-teal-700 bg-teal-50 px-3 py-1 rounded-full self-start sm:self-auto" id="real-table-caption">Menampilkan seluruh data terealisasi</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse min-w-[1000px]">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        <th class="py-3.5 px-4 w-12 text-center">No</th>
+                                        <th class="py-3.5 px-4">Tanggal</th>
+                                        <th class="py-3.5 px-4">Nama Barang</th>
+                                        <th class="py-3.5 px-4">Unit Kerja</th>
+                                        <th class="py-3.5 px-4">Distributor</th>
+                                        <th class="py-3.5 px-4 text-center">Qty</th>
+                                        <th class="py-3.5 px-4 text-right">Total Rencana</th>
+                                        <th class="py-3.5 px-4 text-right bg-emerald-50/60 text-emerald-800">Nominal Terealisasi</th>
+                                        <th class="py-3.5 px-4 text-right">Selisih</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="realisasi-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800">
+                                        <td colspan="6" class="py-3.5 px-4 text-right text-xs uppercase text-slate-500">Total Periode Terpilih :</td>
+                                        <td class="py-3.5 px-4 text-right text-slate-700" id="real-foot-rencana">Rp 0</td>
+                                        <td class="py-3.5 px-4 text-right text-emerald-700 bg-emerald-50/40" id="real-foot-aktual">Rp 0</td>
+                                        <td class="py-3.5 px-4 text-right text-indigo-700" id="real-foot-selisih">Rp 0</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
         </div>
-    </main>
+    </div>
 
-    <script>
-        // --- KONFIGURASI FIREBASE ---
-        // PENTING: Pastikan nilai-nilai ini sama persis dengan yang ada di Project Settings Firebase Console
-        const firebaseConfig = {
-  apiKey: "AIzaSyBvZG0c46fj15eR48aHQlHfVGU_ZlmpSbg",
-  authDomain: "monitoring-sarpras.firebaseapp.com",
-  projectId: "monitoring-sarpras",
-  storageBucket: "monitoring-sarpras.firebasestorage.app",
-  messagingSenderId: "929738031503",
-  appId: "1:929738031503:web:74a394f4a7fa8dc6154bfa",
-  measurementId: "G-Q8C8CC5NGM"
-};
+    <!-- Firebase SDK & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
 
-        // Inisialisasi Firebase
-        let app, db, auth;
-        try {
-            app = firebase.initializeApp(firebaseConfig);
-            db = firebase.firestore();
-            auth = firebase.auth();
-            console.log("Firebase initialized");
-        } catch (err) {
-            console.error("Firebase Init Error:", err);
-            showAuthError(err.message);
+        // Global State
+        let db = null;
+        let auth = null;
+        let analytics = null;
+        let currentUser = null;
+        let procurementData = [];
+        let excelRows = [];
+        let monthlyChartInstance = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sarprasrt-49afd';
+
+        // Konfigurasi Firebase Proyek Rumah Sakit
+        const customFirebaseConfig = {
+            apiKey: "AIzaSyD_0ktPWadxa_QycKSfKic_c3xBAdsg104",
+            authDomain: "sarprasrt-49afd.firebaseapp.com",
+            projectId: "sarprasrt-49afd",
+            storageBucket: "sarprasrt-49afd.firebasestorage.app",
+            messagingSenderId: "86034303061",
+            appId: "1:86034303061:web:3642ff37ece5a6358f6cdc",
+            measurementId: "G-XCJVGM88X8"
+        };
+
+        // Utility: Format Currency IDR
+        window.formatRupiah = (number) => {
+            const num = Number(number) || 0;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(num);
+        };
+
+        // Utility: Get Today's Date YYYY-MM-DD
+        const getTodayISO = () => {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        };
+
+        // Utility: Format Date Display (DD MMM YYYY)
+        window.formatDateID = (isoDate) => {
+            if (!isoDate) return '-';
+            const [y, m, d] = isoDate.split('-');
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${d} ${months[parseInt(m, 10) - 1]} ${y}`;
+        };
+
+        // Utility: Toast Notification
+        window.showToast = (message, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-teal-600 text-white border-teal-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `${colors[type]} border px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium transform transition-all duration-300 translate-x-full opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        // Initialize Firebase & Auth
+        async function initFirebase() {
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : customFirebaseConfig;
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
+                    analytics = getAnalytics(app);
+                }
+
+                // Authenticate First (Rule 3)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+                        statusText.textContent = "Terhubung (Live)";
+                        subscribeToProcurementData();
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase Init Error:", error);
+                statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+                statusText.textContent = "Mode Offline / Error";
+                showToast("Gagal terhubung ke server penyimpanan: " + error.message, "error");
+            }
         }
 
-        let records = [];
-        let rooms = [];
+        // Subscribe to Firestore Collection (Rule 1 & Rule 2)
+        function subscribeToProcurementData() {
+            if (!currentUser || !db) return;
 
-        window.onload = async function() {
-            if (!auth) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana');
             
-            try {
-                // Menunggu autentikasi anonim selesai
-                console.log("Attempting anonymous sign-in...");
-                await auth.signInAnonymously();
-                console.log("Logged in anonymously");
-                
-                // Mulai sinkronisasi data setelah login sukses
-                syncData();
-                
-                // Inisialisasi input tanggal default
-                document.getElementById('in-tgl').valueAsDate = new Date();
-                populateYears();
-            } catch (error) {
-                console.error("Auth Error:", error);
-                showAuthError(error.message);
+            onSnapshot(colRef, (snapshot) => {
+                procurementData = [];
+                snapshot.forEach((docSnap) => {
+                    procurementData.push({
+                        id: docSnap.id,
+                        ...docSnap.data()
+                    });
+                });
+
+                // Sort in memory by tanggalPengajuan descending, then createdAt
+                procurementData.sort((a, b) => {
+                    if (a.tanggalPengajuan !== b.tanggalPengajuan) {
+                        return (b.tanggalPengajuan || '').localeCompare(a.tanggalPengajuan || '');
+                    }
+                    return (b.createdAt || 0) - (a.createdAt || 0);
+                });
+
+                updateAllViews();
+            }, (error) => {
+                console.error("Firestore Snapshot Error:", error);
+                showToast("Gagal menyinkronkan data dari awan.", "error");
+            });
+        }
+
+        // Update all UI components when data changes
+        function updateAllViews() {
+            // Update Badges
+            document.getElementById('badge-total-rencana').textContent = procurementData.length;
+            const realizedItems = procurementData.filter(item => Number(item.realisasi) > 0);
+            const pendingCount = procurementData.length - realizedItems.length;
+            document.getElementById('badge-pending').textContent = pendingCount;
+            document.getElementById('badge-realisasi').textContent = realizedItems.length;
+
+            // Update Unit Kerja Filter Dropdown
+            const unitSelect = document.getElementById('db-filter-unit');
+            const currentUnitVal = unitSelect.value;
+            const uniqueUnits = [...new Set(procurementData.map(i => i.unitKerja).filter(Boolean))].sort();
+            unitSelect.innerHTML = '<option value="">Semua Unit Kerja</option>' + 
+                uniqueUnits.map(u => `<option value="${u}">${u}</option>`).join('');
+            unitSelect.value = currentUnitVal;
+
+            // Update Year Filter Dropdowns (Rekap & Database Realisasi)
+            const currentYearStr = String(new Date().getFullYear());
+            const years = [...new Set(procurementData.map(i => (i.tanggalPengajuan || '').substring(0, 4)).filter(Boolean))].sort().reverse();
+            if (!years.includes(currentYearStr)) {
+                years.unshift(currentYearStr);
+            }
+
+            const yearSelect = document.getElementById('rekap-filter-year');
+            const currentYearVal = yearSelect.value;
+            yearSelect.innerHTML = '<option value="">-- Semua Tahun --</option>' + 
+                years.map(y => `<option value="${y}">${y}</option>`).join('');
+            yearSelect.value = currentYearVal;
+
+            const realYearSelect = document.getElementById('realisasi-filter-year');
+            const currentRealYearVal = realYearSelect.value || currentYearStr;
+            realYearSelect.innerHTML = '<option value="">Semua Tahun</option>' + 
+                years.map(y => `<option value="${y}">${y}</option>`).join('');
+            realYearSelect.value = currentRealYearVal;
+
+            // Render Tables & Charts
+            renderDatabaseTable();
+            renderTindakLanjutTable();
+            renderRekapTable();
+            renderDatabaseRealisasi();
+        }
+
+        // ==========================================
+        // TAB 1: EXCEL-LIKE INPUT LOGIC
+        // ==========================================
+        function initExcelRows() {
+            excelRows = [
+                createEmptyExcelRow(),
+                createEmptyExcelRow(),
+                createEmptyExcelRow()
+            ];
+            renderExcelTable();
+        }
+
+        function createEmptyExcelRow() {
+            return {
+                id: crypto.randomUUID(),
+                tanggalPengajuan: getTodayISO(),
+                namaBarang: '',
+                hargaSatuan: '',
+                jumlah: 1,
+                distributor: '',
+                unitKerja: ''
+            };
+        }
+
+        window.addExcelRow = () => {
+            excelRows.push(createEmptyExcelRow());
+            renderExcelTable();
+        };
+
+        window.removeExcelRow = (id) => {
+            if (excelRows.length <= 1) {
+                showToast("Minimal harus terdapat 1 baris pengisian.", "info");
+                return;
+            }
+            excelRows = excelRows.filter(r => r.id !== id);
+            renderExcelTable();
+        };
+
+        window.resetExcelTable = () => {
+            initExcelRows();
+            showToast("Tabel pengisian telah direset.", "info");
+        };
+
+        window.updateExcelCell = (id, field, value) => {
+            const row = excelRows.find(r => r.id === id);
+            if (!row) return;
+            row[field] = value;
+
+            // Recalculate row total and grand total without full re-render to keep focus smooth
+            if (field === 'hargaSatuan' || field === 'jumlah') {
+                const total = (Number(row.hargaSatuan) || 0) * (Number(row.jumlah) || 0);
+                const cellEl = document.getElementById(`row-total-${id}`);
+                if (cellEl) cellEl.textContent = formatRupiah(total);
+                updateExcelGrandTotal();
             }
         };
 
-        function showAuthError(msg) {
-            const container = document.getElementById('error-container');
-            const msgEl = document.getElementById('error-message');
-            msgEl.innerText = msg;
-            container.classList.remove('hidden');
-            // Matikan animasi spin loader jika error
-            document.querySelector('.animate-spin').classList.add('hidden');
+        function updateExcelGrandTotal() {
+            const grandTotal = excelRows.reduce((sum, r) => {
+                return sum + ((Number(r.hargaSatuan) || 0) * (Number(r.jumlah) || 0));
+            }, 0);
+            document.getElementById('excel-grand-total').textContent = formatRupiah(grandTotal);
         }
 
-        function syncData() {
-            // Master Ruangan (Public Data)
-            db.collection("settings").doc("rooms").onSnapshot(doc => {
-                if (doc.exists) {
-                    rooms = doc.data().list || [];
-                } else {
-                    // Default awal jika doc belum ada
-                    rooms = ["IGD", "ICU", "POLI", "RANAP"];
-                    db.collection("settings").doc("rooms").set({list: rooms});
-                }
-                renderRoomOptions();
-            }, err => {
-                console.error("Room Sync Error:", err);
-                if (err.code === 'permission-denied') {
-                    showAuthError("Izin Firestore ditolak. Harap cek 'Firestore Rules' di Console.");
-                }
-            });
-
-            // Data Monitoring (Public Data)
-            db.collection("monitoring").orderBy("tgl", "desc").onSnapshot(snap => {
-                records = snap.docs.map(doc => ({ id_cloud: doc.id, ...doc.data() }));
-                updateDashboard();
-                renderDatabase();
-                // Hilangkan loader setelah data pertama diterima
-                document.getElementById('loader').style.display = 'none';
-            }, err => {
-                console.error("Monitoring Sync Error:", err);
-                if (err.code === 'permission-denied') {
-                    showAuthError("Izin Firestore ditolak. Pastikan Rules membolehkan baca (read).");
-                }
-            });
+        function renderExcelTable() {
+            const tbody = document.getElementById('excel-tbody');
+            tbody.innerHTML = excelRows.map((row, idx) => {
+                const rowTotal = (Number(row.hargaSatuan) || 0) * (Number(row.jumlah) || 0);
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors group">
+                        <td class="p-2 text-center font-medium text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="p-1.5">
+                            <input type="date" value="${row.tanggalPengajuan}" onchange="updateExcelCell('${row.id}', 'tanggalPengajuan', this.value)" class="excel-input text-slate-700">
+                        </td>
+                        <td class="p-1.5">
+                            <input type="text" value="${row.namaBarang}" oninput="updateExcelCell('${row.id}', 'namaBarang', this.value)" placeholder="Contoh: Kertas HVS A4 80gr" class="excel-input font-medium text-slate-800">
+                        </td>
+                        <td class="p-1.5">
+                            <input type="number" min="0" value="${row.hargaSatuan}" oninput="updateExcelCell('${row.id}', 'hargaSatuan', this.value)" placeholder="0" class="excel-input text-right font-mono text-slate-700">
+                        </td>
+                        <td class="p-1.5">
+                            <input type="number" min="1" value="${row.jumlah}" oninput="updateExcelCell('${row.id}', 'jumlah', this.value)" class="excel-input text-center font-semibold text-slate-800">
+                        </td>
+                        <td class="p-2 bg-teal-50/30 font-semibold text-teal-700 text-right text-sm" id="row-total-${row.id}">
+                            ${formatRupiah(rowTotal)}
+                        </td>
+                        <td class="p-1.5">
+                            <input type="text" value="${row.distributor}" oninput="updateExcelCell('${row.id}', 'distributor', this.value)" placeholder="Nama PT / CV / Toko" class="excel-input text-slate-700">
+                        </td>
+                        <td class="p-1.5">
+                            <input type="text" value="${row.unitKerja}" oninput="updateExcelCell('${row.id}', 'unitKerja', this.value)" placeholder="Contoh: IGD / RM / Umum" class="excel-input text-slate-700">
+                        </td>
+                        <td class="p-1.5 text-center">
+                            <button onclick="removeExcelRow('${row.id}')" title="Hapus Baris" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            updateExcelGrandTotal();
         }
 
-        // --- FUNGSI NAVIGASI & FORM ---
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(v => v.classList.add('hidden'));
-            document.querySelectorAll('nav button').forEach(b => b.classList.remove('tab-active'));
-            document.getElementById(`view-${tabId}`).classList.remove('hidden');
-            document.getElementById(`btn-${tabId}`).classList.add('tab-active');
-        }
-
-        document.getElementById('form-entry').onsubmit = async function(e) {
-            e.preventDefault();
-            
-            if (!auth.currentUser) {
-                alert("Sesi tidak aktif. Menghubungkan ulang...");
-                location.reload();
+        window.saveAllExcelRows = async () => {
+            if (!currentUser || !db) {
+                showToast("Koneksi database belum siap.", "error");
                 return;
             }
 
-            const data = {
-                tgl: document.getElementById('in-tgl').value,
-                ruangan: document.getElementById('in-room').value,
-                temuan: document.getElementById('in-temuan').value,
-                tindakan: document.getElementById('in-tindakan').value,
-                status: document.getElementById('in-status').value,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp()
-            };
+            // Filter out completely empty rows
+            const filledRows = excelRows.filter(r => r.namaBarang.trim() !== '' || Number(r.hargaSatuan) > 0 || r.unitKerja.trim() !== '');
+
+            if (filledRows.length === 0) {
+                showToast("Silakan isi minimal satu baris data barang.", "error");
+                return;
+            }
+
+            // Validate required fields
+            for (let i = 0; i < filledRows.length; i++) {
+                const r = filledRows[i];
+                if (!r.tanggalPengajuan || !r.namaBarang.trim() || Number(r.hargaSatuan) <= 0 || Number(r.jumlah) <= 0 || !r.unitKerja.trim()) {
+                    showToast(`Baris dengan nama "${r.namaBarang || 'Kosong'}" belum lengkap! Pastikan Tanggal, Nama Barang, Harga, Jumlah, dan Unit Kerja terisi.`, "error");
+                    return;
+                }
+            }
+
+            const btn = document.getElementById('btn-save-excel');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyimpan...</span>`;
 
             try {
-                await db.collection("monitoring").add(data);
-                alert("Data berhasil tersimpan di Cloud!");
-                this.reset();
-                document.getElementById('in-tgl').valueAsDate = new Date();
-            } catch (err) {
-                console.error("Write Error:", err);
-                alert("Gagal simpan: " + err.message);
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana');
+                
+                for (const row of filledRows) {
+                    const hargaSatuan = Number(row.hargaSatuan);
+                    const jumlah = Number(row.jumlah);
+                    await addDoc(colRef, {
+                        tanggalPengajuan: row.tanggalPengajuan,
+                        namaBarang: row.namaBarang.trim(),
+                        hargaSatuan: hargaSatuan,
+                        jumlah: jumlah,
+                        totalHarga: hargaSatuan * jumlah,
+                        distributor: row.distributor.trim() || '-',
+                        unitKerja: row.unitKerja.trim(),
+                        realisasi: 0,
+                        status: 'Rencana',
+                        createdAt: Date.now(),
+                        createdBy: currentUser.uid
+                    });
+                }
+
+                showToast(`Berhasil menyimpan ${filledRows.length} item rencana pembelanjaan!`, "success");
+                initExcelRows();
+                switchTab('database-rencana');
+            } catch (error) {
+                console.error("Save Error:", error);
+                showToast("Terjadi kesalahan saat menyimpan data: " + error.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> <span>Simpan Semua Rencana</span>`;
             }
         };
 
-        async function submitUpdate() {
-            const id = document.getElementById('edit-id').value;
+        // ==========================================
+        // TAB 2: DATABASE RENCANA (EDIT & DELETE)
+        // ==========================================
+        window.renderDatabaseTable = () => {
+            const tbody = document.getElementById('db-tbody');
+            const search = (document.getElementById('db-search').value || '').toLowerCase();
+            const unitFilter = document.getElementById('db-filter-unit').value;
+
+            const filtered = procurementData.filter(item => {
+                const matchSearch = (item.namaBarang || '').toLowerCase().includes(search) ||
+                                    (item.distributor || '').toLowerCase().includes(search) ||
+                                    (item.unitKerja || '').toLowerCase().includes(search);
+                const matchUnit = !unitFilter || item.unitKerja === unitFilter;
+                return matchSearch && matchUnit;
+            });
+
+            // Update Summary Cards
+            document.getElementById('db-stat-items').textContent = filtered.length;
+            const totalBudget = filtered.reduce((sum, i) => sum + (Number(i.totalHarga) || 0), 0);
+            document.getElementById('db-stat-budget').textContent = formatRupiah(totalBudget);
+            const uniqueUnitsCount = new Set(filtered.map(i => i.unitKerja)).size;
+            document.getElementById('db-stat-units').textContent = uniqueUnitsCount;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400">
+                            <i class="fa-solid fa-folder-open text-3xl mb-2 block text-slate-300"></i>
+                            <p class="text-sm font-medium">Tidak ada data rencana pembelanjaan ditemukan.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((item, idx) => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="py-3.5 px-4 text-center text-slate-500 text-xs font-medium">${idx + 1}</td>
+                    <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">${item.namaBarang}</td>
+                    <td class="py-3.5 px-4 text-right text-slate-600 font-mono text-xs">${formatRupiah(item.hargaSatuan)}</td>
+                    <td class="py-3.5 px-4 text-center font-semibold text-slate-700">${item.jumlah}</td>
+                    <td class="py-3.5 px-4 text-right font-bold text-teal-700">${formatRupiah(item.totalHarga)}</td>
+                    <td class="py-3.5 px-4 text-slate-600">${item.distributor || '-'}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                            ${item.unitKerja}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                        <button onclick="openEditModal('${item.id}')" title="Edit Rencana" class="text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-colors mr-1">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="openDeleteModal('${item.id}')" title="Hapus Rencana" class="text-rose-600 hover:bg-rose-50 p-2 rounded-lg transition-colors">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        };
+
+        // Edit Modal Logic
+        window.openEditModal = (id) => {
+            const item = procurementData.find(i => i.id === id);
+            if (!item) return;
+
+            const modalContent = document.getElementById('modal-content');
+
+            modalContent.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-teal-600"></i> Edit Rencana Barang
+                    </h3>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+                <form onsubmit="submitEditForm(event, '${item.id}')" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Pengajuan</label>
+                            <input type="date" id="edit-tanggal" value="${item.tanggalPengajuan}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Unit Kerja</label>
+                            <input type="text" id="edit-unit" value="${item.unitKerja}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Barang Logistik</label>
+                        <input type="text" id="edit-nama" value="${item.namaBarang}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Estimasi Harga Satuan (Rp)</label>
+                            <input type="number" id="edit-harga" min="0" value="${item.hargaSatuan}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah</label>
+                            <input type="number" id="edit-jumlah" min="1" value="${item.jumlah}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Distributor / Vendor</label>
+                        <input type="text" id="edit-distributor" value="${item.distributor || ''}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                    </div>
+                    <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-md">Simpan Perubahan</button>
+                    </div>
+                </form>
+            `;
+
+            showModal();
+        };
+
+        window.submitEditForm = async (e, id) => {
+            e.preventDefault();
+            if (!currentUser || !db) return;
+
+            const tanggalPengajuan = document.getElementById('edit-tanggal').value;
+            const unitKerja = document.getElementById('edit-unit').value.trim();
+            const namaBarang = document.getElementById('edit-nama').value.trim();
+            const hargaSatuan = Number(document.getElementById('edit-harga').value);
+            const jumlah = Number(document.getElementById('edit-jumlah').value);
+            const distributor = document.getElementById('edit-distributor').value.trim() || '-';
+
             try {
-                await db.collection("monitoring").doc(id).update({
-                    status: document.getElementById('edit-status').value,
-                    tindakan: document.getElementById('edit-tindakan').value
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana', id);
+                await updateDoc(docRef, {
+                    tanggalPengajuan,
+                    unitKerja,
+                    namaBarang,
+                    hargaSatuan,
+                    jumlah,
+                    totalHarga: hargaSatuan * jumlah,
+                    distributor
                 });
                 closeModal();
-            } catch (err) {
-                alert("Gagal update: " + err.message);
+                showToast("Data rencana berhasil diperbarui!", "success");
+            } catch (error) {
+                console.error("Update Error:", error);
+                showToast("Gagal memperbarui data: " + error.message, "error");
             }
-        }
+        };
 
-        async function addRoom() {
-            const val = document.getElementById('new-room-name').value.trim().toUpperCase();
-            if(val && !rooms.includes(val)) {
-                const newList = [...rooms, val];
-                try {
-                    await db.collection("settings").doc("rooms").update({list: newList});
-                    document.getElementById('new-room-name').value = '';
-                } catch (err) {
-                    alert("Gagal menambah ruangan: " + err.message);
+        // Delete Modal Logic
+        window.openDeleteModal = (id) => {
+            const item = procurementData.find(i => i.id === id);
+            if (!item) return;
+
+            const modalContent = document.getElementById('modal-content');
+            modalContent.innerHTML = `
+                <div class="text-center">
+                    <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-4">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800 mb-2">Hapus Rencana Pembelanjaan?</h3>
+                    <p class="text-sm text-slate-500 mb-6">Anda akan menghapus item <span class="font-semibold text-slate-800">"${item.namaBarang}"</span> (${item.unitKerja}). Tindakan ini tidak dapat dibatalkan.</p>
+                    <div class="flex justify-center gap-3">
+                        <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
+                        <button onclick="confirmDelete('${item.id}')" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-md">Ya, Hapus Data</button>
+                    </div>
+                </div>
+            `;
+            showModal();
+        };
+
+        window.confirmDelete = async (id) => {
+            if (!currentUser || !db) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana', id);
+                await deleteDoc(docRef);
+                closeModal();
+                showToast("Item berhasil dihapus dari database.", "info");
+            } catch (error) {
+                console.error("Delete Error:", error);
+                showToast("Gagal menghapus data: " + error.message, "error");
+            }
+        };
+
+        // ==========================================
+        // TAB 3: TINDAK LANJUT (REALISASI)
+        // ==========================================
+        window.renderTindakLanjutTable = () => {
+            const tbody = document.getElementById('tl-tbody');
+            const filterStatus = document.getElementById('tl-filter-status').value;
+
+            // Update Progress Bar overall
+            const totalItems = procurementData.length;
+            const realizedItems = procurementData.filter(i => Number(i.realisasi) > 0).length;
+            const pct = totalItems > 0 ? Math.round((realizedItems / totalItems) * 100) : 0;
+            
+            document.getElementById('tl-progress-text').textContent = `${pct}% (${realizedItems}/${totalItems} Item)`;
+            document.getElementById('tl-progress-bar').style.width = `${pct}%`;
+
+            const filtered = procurementData.filter(item => {
+                const hasRealisasi = Number(item.realisasi) > 0;
+                if (filterStatus === 'pending') return !hasRealisasi;
+                if (filterStatus === 'done') return hasRealisasi;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-12 text-center text-slate-400">
+                            <i class="fa-solid fa-clipboard-check text-3xl mb-2 block text-slate-300"></i>
+                            <p class="text-sm font-medium">Tidak ada data pada kategori status ini.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((item, idx) => {
+                const realisasiVal = Number(item.realisasi) || 0;
+                const isDone = realisasiVal > 0;
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-3 text-center text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="py-3 px-3 text-slate-600 whitespace-nowrap text-xs">${formatDateID(item.tanggalPengajuan)}</td>
+                        <td class="py-3 px-3 font-semibold text-slate-800">${item.namaBarang}</td>
+                        <td class="py-3 px-3 text-right text-slate-600 font-mono text-xs">${formatRupiah(item.hargaSatuan)}</td>
+                        <td class="py-3 px-3 text-center font-medium text-slate-700">${item.jumlah}</td>
+                        <td class="py-3 px-3 text-right font-semibold text-slate-800">${formatRupiah(item.totalHarga)}</td>
+                        <td class="py-3 px-3 text-slate-600 text-xs">${item.distributor || '-'}</td>
+                        <td class="py-3 px-3 text-xs font-medium text-slate-700">${item.unitKerja}</td>
+                        <td class="py-2 px-3 bg-emerald-50/40">
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="copyRencanaToRealisasi('${item.id}', ${item.totalHarga})" title="Samakan dengan Total Rencana" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1.5 rounded-lg text-xs transition-colors shrink-0">
+                                    <i class="fa-solid fa-equals"></i>
+                                </button>
+                                <input type="number" min="0" id="input-realisasi-${item.id}" onkeydown="if(event.key==='Enter') saveRealisasi('${item.id}')" value="${realisasiVal > 0 ? realisasiVal : ''}" placeholder="Input nominal..." class="w-full px-2.5 py-1.5 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-600 text-right font-semibold text-emerald-900">
+                                <button onclick="saveRealisasi('${item.id}')" title="Simpan Realisasi" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors shrink-0">
+                                    <i class="fa-solid fa-check"></i>
+                                </button>
+                            </div>
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            ${isDone 
+                                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-circle-check"></i> Terealisasi</span>`
+                                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800"><i class="fa-solid fa-clock"></i> Proses</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        window.copyRencanaToRealisasi = (id, totalRencana) => {
+            const inputEl = document.getElementById(`input-realisasi-${id}`);
+            if (inputEl) {
+                inputEl.value = totalRencana;
+                saveRealisasi(id);
+            }
+        };
+
+        window.saveRealisasi = async (id) => {
+            if (!currentUser || !db) return;
+            const inputEl = document.getElementById(`input-realisasi-${id}`);
+            const val = Number(inputEl.value) || 0;
+
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana', id);
+                await updateDoc(docRef, {
+                    realisasi: val,
+                    status: val > 0 ? 'Terealisasi' : 'Rencana'
+                });
+                showToast("Nominal realisasi pembelanjaan tersimpan!", "success");
+            } catch (error) {
+                console.error("Realisasi Error:", error);
+                showToast("Gagal menyimpan realisasi: " + error.message, "error");
+            }
+        };
+
+        // ==========================================
+        // TAB 4: REKAPITULASI & PRINT
+        // ==========================================
+        window.handleRekapFilterChange = (source) => {
+            const dateInput = document.getElementById('rekap-filter-date');
+            const monthSelect = document.getElementById('rekap-filter-month');
+            const yearSelect = document.getElementById('rekap-filter-year');
+
+            // If specific date is chosen, clear month & year dropdowns to avoid conflict
+            if (source === 'date' && dateInput.value) {
+                monthSelect.value = '';
+                yearSelect.value = '';
+            } else if ((source === 'month' || source === 'year') && (monthSelect.value || yearSelect.value)) {
+                dateInput.value = '';
+            }
+
+            renderRekapTable();
+        };
+
+        window.resetRekapFilter = () => {
+            document.getElementById('rekap-filter-date').value = '';
+            document.getElementById('rekap-filter-month').value = '';
+            document.getElementById('rekap-filter-year').value = '';
+            renderRekapTable();
+        };
+
+        window.renderRekapTable = () => {
+            const dateVal = document.getElementById('rekap-filter-date').value;
+            const monthVal = document.getElementById('rekap-filter-month').value;
+            const yearVal = document.getElementById('rekap-filter-year').value;
+
+            const monthNames = {
+                '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+                '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+                '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+            };
+
+            // Update Periode Label
+            let periodeText = "Semua Data Terdaftar";
+            if (dateVal) {
+                periodeText = `Tanggal: ${formatDateID(dateVal)}`;
+            } else if (monthVal && yearVal) {
+                periodeText = `Bulan ${monthNames[monthVal]} Tahun ${yearVal}`;
+            } else if (monthVal) {
+                periodeText = `Bulan ${monthNames[monthVal]} (Semua Tahun)`;
+            } else if (yearVal) {
+                periodeText = `Tahun Anggaran ${yearVal}`;
+            }
+            document.getElementById('rekap-periode-label').textContent = `Periode: ${periodeText}`;
+
+            // Update Print Timestamp
+            const now = new Date();
+            document.getElementById('print-timestamp').textContent = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+
+            // Filter Data
+            const filtered = procurementData.filter(item => {
+                const tgl = item.tanggalPengajuan || '';
+                if (dateVal) return tgl === dateVal;
+                
+                const itemYear = tgl.substring(0, 4);
+                const itemMonth = tgl.substring(5, 7);
+
+                if (monthVal && yearVal) return itemMonth === monthVal && itemYear === yearVal;
+                if (monthVal) return itemMonth === monthVal;
+                if (yearVal) return itemYear === yearVal;
+                return true;
+            });
+
+            // Calculate Totals
+            let sumRencana = 0;
+            let sumRealisasi = 0;
+
+            const tbody = document.getElementById('rekap-tbody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="py-8 text-center text-slate-400 border border-slate-300">
+                            Tidak ada data transaksi pada periode yang dipilih.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = filtered.map((item, idx) => {
+                    const rencana = Number(item.totalHarga) || 0;
+                    const realisasi = Number(item.realisasi) || 0;
+                    sumRencana += rencana;
+                    sumRealisasi += realisasi;
+
+                    return `
+                        <tr>
+                            <td class="py-2 px-3 border border-slate-300 text-center">${idx + 1}</td>
+                            <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
+                            <td class="py-2 px-3 border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
+                            <td class="py-2 px-3 border border-slate-300">${item.unitKerja}</td>
+                            <td class="py-2 px-3 border border-slate-300">${item.distributor || '-'}</td>
+                            <td class="py-2 px-3 border border-slate-300 text-center">${item.jumlah}</td>
+                            <td class="py-2 px-3 border border-slate-300 text-right">${formatRupiah(rencana)}</td>
+                            <td class="py-2 px-3 border border-slate-300 text-right font-semibold ${realisasi > 0 ? 'text-teal-800' : 'text-slate-400'}">
+                                ${realisasi > 0 ? formatRupiah(realisasi) : 'Rp 0'}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('rekap-foot-rencana').textContent = formatRupiah(sumRencana);
+            document.getElementById('rekap-foot-realisasi').textContent = formatRupiah(sumRealisasi);
+        };
+
+        // ==========================================
+        // TAB 5: DATABASE REALISASI & GRAFIK BULANAN
+        // ==========================================
+        window.resetRealisasiFilter = () => {
+            document.getElementById('realisasi-filter-month').value = '';
+            document.getElementById('realisasi-filter-year').value = String(new Date().getFullYear());
+            renderDatabaseRealisasi();
+        };
+
+        window.renderDatabaseRealisasi = () => {
+            const monthVal = document.getElementById('realisasi-filter-month').value;
+            const yearVal = document.getElementById('realisasi-filter-year').value;
+            const activeYearForChart = yearVal || String(new Date().getFullYear());
+
+            const monthNames = {
+                '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+                '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+                '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+            };
+
+            // Update table caption dynamically
+            const captionEl = document.getElementById('real-table-caption');
+            if (captionEl) {
+                if (monthVal && yearVal) {
+                    captionEl.textContent = `Periode: ${monthNames[monthVal]} ${yearVal}`;
+                } else if (monthVal) {
+                    captionEl.textContent = `Periode: Bulan ${monthNames[monthVal]}`;
+                } else if (yearVal) {
+                    captionEl.textContent = `Periode: Tahun ${yearVal}`;
+                } else {
+                    captionEl.textContent = `Menampilkan seluruh data terealisasi`;
                 }
             }
-        }
 
-        async function deleteRoom(name) {
-            if(confirm(`Hapus ruangan ${name}?`)) {
-                const newList = rooms.filter(r => r !== name);
-                try {
-                    await db.collection("settings").doc("rooms").update({list: newList});
-                } catch (err) {
-                    alert("Gagal menghapus: " + err.message);
-                }
+            // 1. Filter items that have been realized (realisasi > 0)
+            const allRealized = procurementData.filter(item => Number(item.realisasi) > 0);
+
+            const filteredTableData = allRealized.filter(item => {
+                const tgl = item.tanggalPengajuan || '';
+                const itemYear = tgl.substring(0, 4);
+                const itemMonth = tgl.substring(5, 7);
+
+                if (monthVal && yearVal) return itemMonth === monthVal && itemYear === yearVal;
+                if (monthVal) return itemMonth === monthVal;
+                if (yearVal) return itemYear === yearVal;
+                return true;
+            });
+
+            // 2. Calculate KPI & Table Footer Totals
+            let sumRencana = 0;
+            let sumRealisasi = 0;
+
+            filteredTableData.forEach(item => {
+                sumRencana += Number(item.totalHarga) || 0;
+                sumRealisasi += Number(item.realisasi) || 0;
+            });
+
+            const diffTotal = sumRencana - sumRealisasi;
+
+            document.getElementById('real-stat-total').textContent = formatRupiah(sumRealisasi);
+            document.getElementById('real-stat-count').textContent = `${filteredTableData.length} Item`;
+            
+            const diffEl = document.getElementById('real-stat-diff');
+            if (diffTotal >= 0) {
+                diffEl.textContent = `+ ${formatRupiah(diffTotal)} (Hemat)`;
+                diffEl.className = "text-lg font-bold text-emerald-700";
+            } else {
+                diffEl.textContent = `- ${formatRupiah(Math.abs(diffTotal))} (Over)`;
+                diffEl.className = "text-lg font-bold text-rose-600";
             }
-        }
 
-        // --- RENDER UI ---
-        function renderRoomOptions() {
-            const list = document.getElementById('room-list');
-            const inRoom = document.getElementById('in-room');
-            const histRoom = document.getElementById('hist-room-select');
-            
-            list.innerHTML = '';
-            inRoom.innerHTML = '<option value="" disabled selected>-- Pilih Ruangan --</option>';
-            histRoom.innerHTML = '<option value="" disabled selected>-- Pilih Ruangan --</option>';
-            
-            rooms.sort().forEach(r => {
-                list.innerHTML += `<li class="flex justify-between p-2 border bg-white rounded text-xs font-bold"><span>${r}</span><button onclick="deleteRoom('${r}')" class="text-red-500 hover:scale-110 transition-transform">✕</button></li>`;
-                inRoom.innerHTML += `<option value="${r}">${r}</option>`;
-                histRoom.innerHTML += `<option value="${r}">${r}</option>`;
-            });
-        }
+            document.getElementById('real-foot-rencana').textContent = formatRupiah(sumRencana);
+            document.getElementById('real-foot-aktual').textContent = formatRupiah(sumRealisasi);
+            document.getElementById('real-foot-selisih').textContent = formatRupiah(diffTotal);
 
-        function renderDatabase() {
-            const body = document.getElementById('db-list');
-            body.innerHTML = '';
-            records.forEach((r, idx) => {
-                body.innerHTML += `
-                    <tr class="border-b hover:bg-gray-50 uppercase">
-                        <td class="p-3 border">${idx+1}</td>
-                        <td class="p-3 border whitespace-nowrap">${r.tgl}</td>
-                        <td class="p-3 border font-bold text-blue-900">${r.ruangan}</td>
-                        <td class="p-3 border">${r.temuan}</td>
-                        <td class="p-3 border text-center">
-                            <span class="px-2 py-1 rounded text-[10px] text-white font-bold ${r.status==='Selesai'?'bg-emerald-600':'bg-amber-500'}">${r.status}</span>
+            // 3. Render Table Rows
+            const tbody = document.getElementById('realisasi-tbody');
+            if (filteredTableData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400">
+                            <i class="fa-solid fa-chart-pie text-3xl mb-2 block text-slate-300"></i>
+                            <p class="text-sm font-medium">Belum ada data pembelanjaan yang terealisasi pada periode ini.</p>
                         </td>
-                        <td class="p-3 border text-center no-print">
-                            <button onclick="openUpdateModal('${r.id_cloud}')" class="text-blue-700 font-bold hover:underline">UPDATE</button>
-                        </td>
-                    </tr>`;
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = filteredTableData.map((item, idx) => {
+                    const rencana = Number(item.totalHarga) || 0;
+                    const realisasi = Number(item.realisasi) || 0;
+                    const selisih = rencana - realisasi;
+                    const selisihBadge = selisih >= 0 
+                        ? `<span class="text-emerald-600 font-medium">+${formatRupiah(selisih)}</span>`
+                        : `<span class="text-rose-600 font-medium">-${formatRupiah(Math.abs(selisih))}</span>`;
+
+                    return `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="py-3.5 px-4 text-center text-slate-500 text-xs font-medium">${idx + 1}</td>
+                            <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-800">${item.namaBarang}</td>
+                            <td class="py-3.5 px-4">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                                    ${item.unitKerja}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-600">${item.distributor || '-'}</td>
+                            <td class="py-3.5 px-4 text-center font-semibold text-slate-700">${item.jumlah}</td>
+                            <td class="py-3.5 px-4 text-right text-slate-600">${formatRupiah(rencana)}</td>
+                            <td class="py-3.5 px-4 text-right font-bold text-emerald-700 bg-emerald-50/40">${formatRupiah(realisasi)}</td>
+                            <td class="py-3.5 px-4 text-right text-xs">${selisihBadge}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // 4. Render Monthly Chart for Selected Year
+            renderMonthlyChart(activeYearForChart);
+        };
+
+        function renderMonthlyChart(targetYear) {
+            const ctx = document.getElementById('monthlyRealisasiChart');
+            if (!ctx) return;
+
+            document.getElementById('chart-year-subtitle').textContent = `Tahun Anggaran ${targetYear} (Perbandingan Rencana vs Realisasi Tiap Bulan)`;
+
+            const monthlyRealisasi = Array(12).fill(0);
+            const monthlyRencana = Array(12).fill(0);
+
+            procurementData.forEach(item => {
+                const tgl = item.tanggalPengajuan || '';
+                if (tgl.startsWith(targetYear)) {
+                    const monthIdx = parseInt(tgl.substring(5, 7), 10) - 1;
+                    if (monthIdx >= 0 && monthIdx < 12) {
+                        monthlyRencana[monthIdx] += Number(item.totalHarga) || 0;
+                        if (Number(item.realisasi) > 0) {
+                            monthlyRealisasi[monthIdx] += Number(item.realisasi) || 0;
+                        }
+                    }
+                }
+            });
+
+            if (monthlyChartInstance) {
+                monthlyChartInstance.destroy();
+            }
+
+            monthlyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'],
+                    datasets: [
+                        {
+                            label: 'Realisasi Aktual (Rp)',
+                            data: monthlyRealisasi,
+                            backgroundColor: '#0d9488',
+                            hoverBackgroundColor: '#0f766e',
+                            borderRadius: 6,
+                            barPercentage: 0.65,
+                            categoryPercentage: 0.75
+                        },
+                        {
+                            label: 'Estimasi Rencana (Rp)',
+                            data: monthlyRencana,
+                            backgroundColor: '#cbd5e1',
+                            hoverBackgroundColor: '#94a3b8',
+                            borderRadius: 6,
+                            barPercentage: 0.65,
+                            categoryPercentage: 0.75
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            padding: 12,
+                            titleFont: { family: 'Poppins', size: 12 },
+                            bodyFont: { family: 'Poppins', size: 12 },
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${formatRupiah(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Poppins', size: 11 }, color: '#64748b' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            border: { display: false },
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Poppins', size: 11 },
+                                color: '#64748b',
+                                callback: function(value) {
+                                    if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(1) + ' Jt';
+                                    if (value >= 1000) return 'Rp ' + (value / 1000).toFixed(0) + ' Rb';
+                                    return 'Rp ' + value;
+                                }
+                            }
+                        }
+                    }
+                }
             });
         }
 
-        function renderHistory() {
-            const room = document.getElementById('hist-room-select').value;
-            const body = document.getElementById('hist-list');
-            body.innerHTML = '';
-            records.filter(r => r.ruangan === room).forEach((r, idx) => {
-                body.innerHTML += `<tr class="border-b uppercase"><td class="p-3 border">${idx+1}</td><td class="p-3 border">${r.tgl}</td><td class="p-3 border">${r.temuan}</td><td class="p-3 border">${r.tindakan || '-'}</td><td class="p-3 border">${r.status}</td></tr>`;
+        // ==========================================
+        // NAVIGATION & MODAL HELPERS
+        // ==========================================
+        window.switchTab = (tabId) => {
+            // Hide all sections
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            // Show selected section
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+            // Update Sidebar Active State
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all";
             });
-        }
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.className = "nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-medium transition-all bg-teal-600 text-white shadow-lg shadow-teal-600/20";
+            }
 
-        function updateDashboard() {
-            const total = records.length;
-            const selesai = records.filter(r => r.status === 'Selesai').length;
-            const progress = total === 0 ? 100 : Math.round((selesai / total) * 100);
-            document.getElementById('dash-total').innerText = total;
-            document.getElementById('dash-selesai').innerText = selesai;
-            document.getElementById('dash-proses').innerText = total - selesai;
-            document.getElementById('dash-progress').style.width = progress + '%';
-            document.getElementById('dash-progress').innerText = progress + '% KELAYAKAN';
-        }
+            // Update Header Title
+            const titles = {
+                'input-barang': ['Input Rencana Pembelanjaan', 'Tambahkan item kebutuhan logistik non-obat dalam format tabel dinamis'],
+                'database-rencana': ['Database Rencana Pembelian', 'Kelola, perbarui, atau hapus daftar pengajuan logistik rumah sakit'],
+                'tindak-lanjut': ['Tindak Lanjut Pembelanjaan', 'Pantau progres pengadaan dan catat realisasi nominal pembelanjaan'],
+                'rekap-laporan': ['Rekapitulasi & Cetak Laporan', 'Laporan terintegrasi rencana vs realisasi siap cetak dengan kolom pengesahan'],
+                'database-realisasi': ['Database Pembelanjaan Terealisasi', 'Rekap data pengadaan terealisasi beserta grafik serapan anggaran bulanan']
+            };
+            document.getElementById('page-title').textContent = titles[tabId][0];
+            document.getElementById('page-subtitle').textContent = titles[tabId][1];
 
-        function openUpdateModal(id) {
-            const r = records.find(x => x.id_cloud === id);
-            if (!r) return;
-            document.getElementById('edit-id').value = id;
-            document.getElementById('edit-temuan-text').innerText = r.temuan;
-            document.getElementById('edit-tindakan').value = r.tindakan || '';
-            document.getElementById('edit-status').value = r.status;
-            document.getElementById('modal-update').classList.add('active');
-        }
+            // Close mobile sidebar if open
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
 
-        function closeModal() { document.getElementById('modal-update').classList.remove('active'); }
+            if (tabId === 'rekap-laporan') {
+                renderRekapTable();
+            } else if (tabId === 'database-realisasi') {
+                renderDatabaseRealisasi();
+            }
+        };
 
-        function populateYears() {
-            const y = new Date().getFullYear();
-            [document.getElementById('rpt-year-sum'), document.getElementById('rpt-year-log')].forEach(s => {
-                s.innerHTML = '';
-                for(let i=y; i>=y-2; i--) s.innerHTML += `<option value="${i}">${i}</option>`;
-            });
-        }
+        window.toggleSidebar = () => {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        };
 
-        function generateReportSummary() {
-            const m = document.getElementById('rpt-month-sum').value;
-            const y = document.getElementById('rpt-year-sum').value;
-            document.getElementById('view-period-sum').innerText = `${m}/${y}`;
-            const body = document.getElementById('rpt-summary-body');
-            body.innerHTML = '';
+        window.showModal = () => {
+            const modal = document.getElementById('app-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeModal = () => {
+            const modal = document.getElementById('app-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // Close modal when clicking outside dialog box
+        document.getElementById('app-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'app-modal') {
+                closeModal();
+            }
+        });
+
+        // Boot Application
+        window.addEventListener('DOMContentLoaded', () => {
+            const dateOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            document.getElementById('current-date-display').textContent = new Date().toLocaleDateString('id-ID', dateOptions);
             
-            rooms.sort().forEach((room, idx) => {
-                const roomRecs = records.filter(r => r.ruangan === room && r.tgl.startsWith(`${y}-${m}`));
-                const temuan = roomRecs.length;
-                const tl = roomRecs.filter(r => r.status === 'Selesai').length;
-                const l = temuan - tl; 
-                const skor = temuan === 0 ? 100 : Math.round((tl/temuan)*100);
-                body.innerHTML += `<tr><td>${idx+1}</td><td>${room}</td><td>${temuan}</td><td>${l}</td><td>${tl}</td><td class="font-bold">${skor}%</td></tr>`;
-            });
-        }
-
-        function generateReportLog() {
-            const m = document.getElementById('rpt-month-log').value;
-            const y = document.getElementById('rpt-year-log').value;
-            const body = document.getElementById('rpt-detail-body');
-            body.innerHTML = '';
-            
-            records.filter(r => r.tgl.startsWith(`${y}-${m}`)).forEach((r, idx) => {
-                body.innerHTML += `<tr><td>${idx+1}</td><td>${r.tgl}</td><td>${r.ruangan}</td><td>${r.temuan}</td><td>${r.status}</td></tr>`;
-            });
-        }
-
-        function exportTableToExcel(id, name) {
-            const table = document.getElementById(id);
-            const wb = XLSX.utils.table_to_book(table);
-            XLSX.writeFile(wb, `${name}.xlsx`);
-        }
+            initExcelRows();
+            initFirebase();
+        });
     </script>
 </body>
 </html>
