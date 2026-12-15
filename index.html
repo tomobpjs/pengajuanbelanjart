@@ -72,6 +72,48 @@
             background: #94a3b8;
         }
 
+        /* Proporsi Kolom Tabel Siap Cetak: Qty lebih ringkas, Nama Barang lebih lebar */
+        #printable-area table.rekap-print-table {
+            width: 100%;
+            table-layout: fixed;
+        }
+        #printable-area table.rekap-print-table th.col-no,
+        #printable-area table.rekap-print-table td.col-no {
+            width: 4%;
+        }
+        #printable-area table.rekap-print-table th.col-noreg,
+        #printable-area table.rekap-print-table td.col-noreg {
+            width: 11%;
+        }
+        #printable-area table.rekap-print-table th.col-tgl,
+        #printable-area table.rekap-print-table td.col-tgl {
+            width: 10%;
+        }
+        #printable-area table.rekap-print-table th.col-nama,
+        #printable-area table.rekap-print-table td.col-nama {
+            width: 24%;
+        }
+        #printable-area table.rekap-print-table th.col-unit,
+        #printable-area table.rekap-print-table td.col-unit {
+            width: 11%;
+        }
+        #printable-area table.rekap-print-table th.col-dist,
+        #printable-area table.rekap-print-table td.col-dist {
+            width: 11%;
+        }
+        #printable-area table.rekap-print-table th.col-qty,
+        #printable-area table.rekap-print-table td.col-qty {
+            width: 5%;
+        }
+        #printable-area table.rekap-print-table th.col-rencana,
+        #printable-area table.rekap-print-table td.col-rencana {
+            width: 12%;
+        }
+        #printable-area table.rekap-print-table th.col-realisasi,
+        #printable-area table.rekap-print-table td.col-realisasi {
+            width: 12%;
+        }
+
         /* Print Media Query for Clean Report Output */
         @page {
             size: A4 portrait;
@@ -152,9 +194,14 @@
             }
             #printable-area th,
             #printable-area td {
-                padding: 4.5px 6px !important;
+                padding: 4.5px 5px !important;
                 overflow-wrap: anywhere;
                 word-break: break-word;
+            }
+            #printable-area th.col-qty,
+            #printable-area td.col-qty {
+                padding-left: 2px !important;
+                padding-right: 2px !important;
             }
             .print-signature-grid {
                 display: grid !important;
@@ -575,18 +622,18 @@
 
                         <!-- Report Table -->
                         <div class="print-table-wrap overflow-x-auto mb-10">
-                            <table class="w-full text-left border-collapse border border-slate-300 text-xs sm:text-sm">
+                            <table class="rekap-print-table w-full text-left border-collapse border border-slate-300 text-xs sm:text-sm">
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
-                                        <th class="py-2.5 px-3 border border-slate-300 text-center w-10">No</th>
-                                        <th class="py-2.5 px-3 border border-slate-300">No.Reg</th>
-                                        <th class="py-2.5 px-3 border border-slate-300">Tanggal</th>
-                                        <th class="py-2.5 px-3 border border-slate-300">Nama Barang</th>
-                                        <th class="py-2.5 px-3 border border-slate-300">Unit Kerja</th>
-                                        <th class="py-2.5 px-3 border border-slate-300">Distributor</th>
-                                        <th class="py-2.5 px-3 border border-slate-300 text-center">Qty</th>
-                                        <th class="py-2.5 px-3 border border-slate-300 text-right">Rencana (Rp)</th>
-                                        <th class="py-2.5 px-3 border border-slate-300 text-right">Realisasi Terpakai (Rp)</th>
+                                        <th class="col-no py-2.5 px-2 border border-slate-300 text-center">No</th>
+                                        <th class="col-noreg py-2.5 px-2 border border-slate-300">No.Reg</th>
+                                        <th class="col-tgl py-2.5 px-2 border border-slate-300">Tanggal</th>
+                                        <th class="col-nama py-2.5 px-3 border border-slate-300">Nama Barang</th>
+                                        <th class="col-unit py-2.5 px-2 border border-slate-300">Unit Kerja</th>
+                                        <th class="col-dist py-2.5 px-2 border border-slate-300">Distributor</th>
+                                        <th class="col-qty py-2.5 px-1 border border-slate-300 text-center">Qty</th>
+                                        <th class="col-rencana py-2.5 px-2 border border-slate-300 text-right">Rencana (Rp)</th>
+                                        <th class="col-realisasi py-2.5 px-2 border border-slate-300 text-right">Realisasi Terpakai (Rp)</th>
                                     </tr>
                                 </thead>
                                 <tbody id="rekap-tbody" class="divide-y divide-slate-200">
@@ -595,8 +642,8 @@
                                 <tfoot>
                                     <tr class="bg-slate-100 font-bold text-slate-900">
                                         <td colspan="7" class="py-3 px-3 border border-slate-300 text-right uppercase text-xs">Total Keseluruhan :</td>
-                                        <td class="py-3 px-3 border border-slate-300 text-right" id="rekap-foot-rencana">Rp 0</td>
-                                        <td class="py-3 px-3 border border-slate-300 text-right text-teal-800" id="rekap-foot-realisasi">Rp 0</td>
+                                        <td class="py-3 px-2 border border-slate-300 text-right" id="rekap-foot-rencana">Rp 0</td>
+                                        <td class="py-3 px-2 border border-slate-300 text-right text-teal-800" id="rekap-foot-realisasi">Rp 0</td>
                                     </tr>
                                 </tfoot>
                             </table>
@@ -1544,15 +1591,15 @@
 
                     return `
                         <tr>
-                            <td class="py-2 px-3 border border-slate-300 text-center">${idx + 1}</td>
-                            <td class="py-2 px-3 border border-slate-300 font-mono font-semibold whitespace-nowrap">${getItemNoRegistrasi(item)}</td>
-                            <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
-                            <td class="py-2 px-3 border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
-                            <td class="py-2 px-3 border border-slate-300">${item.unitKerja}</td>
-                            <td class="py-2 px-3 border border-slate-300">${item.distributor || '-'}</td>
-                            <td class="py-2 px-3 border border-slate-300 text-center">${item.jumlah}</td>
-                            <td class="py-2 px-3 border border-slate-300 text-right">${formatRupiah(rencana)}</td>
-                            <td class="py-2 px-3 border border-slate-300 text-right font-semibold ${realisasi > 0 ? 'text-teal-800' : 'text-slate-400'}">
+                            <td class="col-no py-2 px-2 border border-slate-300 text-center">${idx + 1}</td>
+                            <td class="col-noreg py-2 px-2 border border-slate-300 font-mono font-semibold">${getItemNoRegistrasi(item)}</td>
+                            <td class="col-tgl py-2 px-2 border border-slate-300">${formatDateID(item.tanggalPengajuan)}</td>
+                            <td class="col-nama py-2 px-3 border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
+                            <td class="col-unit py-2 px-2 border border-slate-300">${item.unitKerja}</td>
+                            <td class="col-dist py-2 px-2 border border-slate-300">${item.distributor || '-'}</td>
+                            <td class="col-qty py-2 px-1 border border-slate-300 text-center">${item.jumlah}</td>
+                            <td class="col-rencana py-2 px-2 border border-slate-300 text-right">${formatRupiah(rencana)}</td>
+                            <td class="col-realisasi py-2 px-2 border border-slate-300 text-right font-semibold ${realisasi > 0 ? 'text-teal-800' : 'text-slate-400'}">
                                 ${realisasi > 0 ? formatRupiah(realisasi) : 'Rp 0'}
                             </td>
                         </tr>
