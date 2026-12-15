@@ -71,10 +71,17 @@
         }
 
         /* Print Media Query for Clean Report Output */
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
+
         @media print {
-            body {
+            html, body {
+                width: 210mm;
                 background-color: #ffffff !important;
                 color: #000000 !important;
+                font-size: 10pt !important;
             }
             #sidebar, header, #toast-container, .no-print {
                 display: none !important;
@@ -83,9 +90,11 @@
                 padding: 0 !important;
                 overflow: visible !important;
                 height: auto !important;
+                width: 100% !important;
             }
             #view-rekap-laporan {
                 display: block !important;
+                width: 100% !important;
             }
             #printable-area {
                 border: none !important;
@@ -93,6 +102,15 @@
                 padding: 0 !important;
                 margin: 0 !important;
                 width: 100% !important;
+                max-width: 100% !important;
+            }
+            #printable-area table {
+                width: 100% !important;
+                font-size: 9pt !important;
+            }
+            #printable-area th,
+            #printable-area td {
+                padding: 5px 6px !important;
             }
             .h-screen {
                 height: auto !important;
@@ -532,7 +550,7 @@
                             <div class="flex flex-col items-center">
                                 <p class="text-slate-600 mb-1">Mengetahui / Dibuat Oleh,</p>
                                 <p class="font-bold text-slate-900">Rumah Tangga</p>
-                                <div class="h-24 w-48 my-2"></div>
+                                <div class="h-20 w-48 my-2"></div>
                                 <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
                                 <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
                             </div>
@@ -541,7 +559,7 @@
                             <div class="flex flex-col items-center">
                                 <p class="text-slate-600 mb-1">Menyetujui,</p>
                                 <p class="font-bold text-slate-900">Manager Umum</p>
-                                <div class="h-24 w-48 my-2"></div>
+                                <div class="h-20 w-48 my-2"></div>
                                 <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
                                 <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
                             </div>
