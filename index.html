@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Chart.js for Monthly Realization Graph -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2canvas for JPG Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     
     <script>
         tailwind.config = {
@@ -711,10 +713,16 @@
                     </div>
 
                     <!-- Realized Items Table -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div id="realisasi-table-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <h4 class="text-sm font-bold text-slate-800">Daftar Rincian Barang Terealisasi</h4>
-                            <span class="text-xs font-medium text-teal-700 bg-teal-50 px-3 py-1 rounded-full self-start sm:self-auto" id="real-table-caption">Menampilkan seluruh data terealisasi</span>
+                            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                                <span class="text-xs font-medium text-teal-700 bg-teal-50 px-3 py-1 rounded-full" id="real-table-caption">Menampilkan seluruh data terealisasi</span>
+                                <button onclick="downloadRealisasiJPG()" id="btn-download-realisasi-jpg" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-image"></i>
+                                    <span>Unduh JPG</span>
+                                </button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse min-w-[1000px]">
@@ -1556,6 +1564,55 @@
             document.getElementById('realisasi-filter-month').value = '';
             document.getElementById('realisasi-filter-year').value = String(new Date().getFullYear());
             renderDatabaseRealisasi();
+        };
+
+        window.downloadRealisasiJPG = async () => {
+            const targetCard = document.getElementById('realisasi-table-card');
+            const btn = document.getElementById('btn-download-realisasi-jpg');
+            if (!targetCard || typeof html2canvas === 'undefined') {
+                showToast("Fitur ekspor gambar belum siap.", "error");
+                return;
+            }
+
+            const originalBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Memproses...</span>`;
+
+            const scrollWrapper = targetCard.querySelector('.overflow-x-auto');
+            const originalOverflow = scrollWrapper ? scrollWrapper.style.overflowX : '';
+            const originalWidth = targetCard.style.width;
+
+            try {
+                // Sembunyikan tombol sementara saat dirender ke gambar agar hasil bersih
+                btn.style.visibility = 'hidden';
+                if (scrollWrapper) scrollWrapper.style.overflowX = 'visible';
+                targetCard.style.width = `${Math.max(targetCard.scrollWidth, 1020)}px`;
+
+                const canvas = await html2canvas(targetCard, {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: false
+                });
+
+                const link = document.createElement('a');
+                const monthVal = document.getElementById('realisasi-filter-month').value || 'SemuaBulan';
+                const yearVal = document.getElementById('realisasi-filter-year').value || 'SemuaTahun';
+                link.download = `Daftar_Realisasi_Logistik_${monthVal}_${yearVal}.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.95);
+                link.click();
+
+                showToast("Daftar Rincian Barang Terealisasi berhasil diunduh sebagai JPG!", "success");
+            } catch (error) {
+                console.error("Export JPG Error:", error);
+                showToast("Gagal mengunduh gambar JPG: " + error.message, "error");
+            } finally {
+                btn.style.visibility = 'visible';
+                if (scrollWrapper) scrollWrapper.style.overflowX = originalOverflow;
+                targetCard.style.width = originalWidth;
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
         };
 
         window.renderDatabaseRealisasi = () => {
