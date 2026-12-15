@@ -73,21 +73,33 @@
         /* Print Media Query for Clean Report Output */
         @page {
             size: A4 portrait;
-            margin: 12mm;
+            margin: 15mm 14mm;
         }
 
         @media print {
             html, body {
-                width: 210mm;
+                width: 100%;
+                min-height: 100%;
+                margin: 0 !important;
+                padding: 0 !important;
                 background-color: #ffffff !important;
                 color: #000000 !important;
-                font-size: 10pt !important;
+                font-size: 9.5pt !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
             #sidebar, header, #toast-container, .no-print {
                 display: none !important;
             }
+            .flex.h-screen.overflow-hidden,
+            .flex-1.flex.flex-col.h-screen.overflow-hidden {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
             main {
                 padding: 0 !important;
+                margin: 0 !important;
                 overflow: visible !important;
                 height: auto !important;
                 width: 100% !important;
@@ -95,28 +107,45 @@
             #view-rekap-laporan {
                 display: block !important;
                 width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }
             #printable-area {
                 border: none !important;
                 box-shadow: none !important;
+                border-radius: 0 !important;
                 padding: 0 !important;
-                margin: 0 !important;
+                margin: 0 auto !important;
                 width: 100% !important;
                 max-width: 100% !important;
+                box-sizing: border-box !important;
             }
             #printable-area table {
                 width: 100% !important;
-                font-size: 9pt !important;
+                table-layout: auto;
+                font-size: 8.75pt !important;
+                border-collapse: collapse !important;
+            }
+            #printable-area thead {
+                display: table-header-group;
+            }
+            #printable-area tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
             #printable-area th,
             #printable-area td {
-                padding: 5px 6px !important;
+                padding: 5px 7px !important;
+                word-wrap: break-word;
             }
-            .h-screen {
-                height: auto !important;
-            }
-            .overflow-hidden, .overflow-y-auto, .overflow-x-auto {
-                overflow: visible !important;
+            .print-signature-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 2.5rem !important;
+                margin-top: 2rem !important;
+                padding-top: 0.75rem !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
         }
     </style>
@@ -545,12 +574,12 @@
                         </div>
 
                         <!-- Signature Section (Left: Rumah Tangga, Right: Manager Umum) -->
-                        <div class="grid grid-cols-2 gap-8 pt-6 mt-8 text-center text-xs sm:text-sm text-slate-800 break-inside-avoid">
+                        <div class="print-signature-grid grid grid-cols-1 sm:grid-cols-2 gap-8 pt-6 mt-8 text-center text-xs sm:text-sm text-slate-800 break-inside-avoid">
                             <!-- Left Signature -->
                             <div class="flex flex-col items-center">
                                 <p class="text-slate-600 mb-1">Mengetahui / Dibuat Oleh,</p>
                                 <p class="font-bold text-slate-900">Rumah Tangga</p>
-                                <div class="h-20 w-48 my-2"></div>
+                                <div class="h-24 w-48 my-1"></div>
                                 <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
                                 <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
                             </div>
@@ -559,7 +588,7 @@
                             <div class="flex flex-col items-center">
                                 <p class="text-slate-600 mb-1">Menyetujui,</p>
                                 <p class="font-bold text-slate-900">Manager Umum</p>
-                                <div class="h-20 w-48 my-2"></div>
+                                <div class="h-24 w-48 my-1"></div>
                                 <p class="font-semibold text-slate-800 mt-1">( ................................................. )</p>
                                 <p class="text-xs text-slate-500">NIP / NIK. ..............................</p>
                             </div>
