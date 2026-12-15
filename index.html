@@ -411,10 +411,11 @@
                     <!-- Database Table -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse min-w-[1000px]">
+                            <table class="w-full text-left border-collapse min-w-[1120px]">
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                         <th class="py-3.5 px-4 w-12 text-center">No</th>
+                                        <th class="py-3.5 px-4">No. Registrasi</th>
                                         <th class="py-3.5 px-4">Tanggal</th>
                                         <th class="py-3.5 px-4">Nama Barang</th>
                                         <th class="py-3.5 px-4 text-right">Harga Satuan</th>
@@ -468,10 +469,11 @@
                     <!-- Tindak Lanjut Table -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse min-w-[1280px]">
+                            <table class="w-full text-left border-collapse min-w-[1380px]">
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                         <th class="py-3.5 px-3 text-center w-12">No</th>
+                                        <th class="py-3.5 px-3">No. Registrasi</th>
                                         <th class="py-3.5 px-3">Tgl Pengajuan</th>
                                         <th class="py-3.5 px-3">Nama Barang</th>
                                         <th class="py-3.5 px-3 text-right">Est. Satuan</th>
@@ -568,6 +570,7 @@
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
                                         <th class="py-2.5 px-3 border border-slate-300 text-center w-10">No</th>
+                                        <th class="py-2.5 px-3 border border-slate-300">No. Registrasi</th>
                                         <th class="py-2.5 px-3 border border-slate-300">Tanggal</th>
                                         <th class="py-2.5 px-3 border border-slate-300">Nama Barang</th>
                                         <th class="py-2.5 px-3 border border-slate-300">Unit Kerja</th>
@@ -582,7 +585,7 @@
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-slate-100 font-bold text-slate-900">
-                                        <td colspan="6" class="py-3 px-3 border border-slate-300 text-right uppercase text-xs">Total Keseluruhan :</td>
+                                        <td colspan="7" class="py-3 px-3 border border-slate-300 text-right uppercase text-xs">Total Keseluruhan :</td>
                                         <td class="py-3 px-3 border border-slate-300 text-right" id="rekap-foot-rencana">Rp 0</td>
                                         <td class="py-3 px-3 border border-slate-300 text-right text-teal-800" id="rekap-foot-realisasi">Rp 0</td>
                                     </tr>
@@ -804,15 +807,23 @@
             return `${d} ${months[parseInt(m, 10) - 1]} ${y}`;
         };
 
-        // Utility: Toast Notification
-        window.showToast = (message, type = 'success') => {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-teal-600 text-white border-teal-700',
-                error: 'bg-rose-600 text-white border-rose-700',
-                info: 'bg-slate-800 text-white border-slate-900'
-            };
+        // Utility: Generate Nomor Registrasi RTDK + DDMMYY
+        window.generateNoRegistrasi = (isoDate, sequenceNumber = null) => {
+            if (!isoDate || !isoDate.includes('-')) return 'RTDK------';
+            const [yyyy, mm, dd] = isoDate.split('-');
+            const yy = yyyy.slice(-2);
+            const baseCode = `RTDK${dd}${mm}${yy}`;
+            if (sequenceNumber !== null && sequenceNumber !== undefined) {
+                return `${baseCode}-${String(sequenceNumber).padStart(3, '0')}`;
+            }
+            return baseCode;
+        };
+
+        // Utility: Get Display Registration Number (supports legacy records seamlessly)
+        window.getItemNoRegistrasi = (item) => {
+            if (item.noRegistrasi) return item.noRegistrasi;
+            return generateNoRegistrasi(item.tanggalPengajuan);
+        };
             const icons = {
                 success: 'fa-circle-check',
                 error: 'fa-circle-exclamation',
@@ -1078,10 +1089,17 @@
             try {
                 const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana');
                 
-                for (const row of filledRows) {
+                for (let idx = 0; idx < filledRows.length; idx++) {
+                    const row = filledRows[idx];
                     const hargaSatuan = Number(row.hargaSatuan);
                     const jumlah = Number(row.jumlah);
+                    const sameDateCount = procurementData.filter(d => d.tanggalPengajuan === row.tanggalPengajuan).length;
+                    const batchSameDateCount = filledRows.slice(0, idx).filter(d => d.tanggalPengajuan === row.tanggalPengajuan).length;
+                    const seqNum = sameDateCount + batchSameDateCount + 1;
+                    const noRegistrasi = generateNoRegistrasi(row.tanggalPengajuan, seqNum);
+
                     await addDoc(colRef, {
+                        noRegistrasi: noRegistrasi,
                         tanggalPengajuan: row.tanggalPengajuan,
                         namaBarang: row.namaBarang.trim(),
                         hargaSatuan: hargaSatuan,
@@ -1091,7 +1109,7 @@
                         unitKerja: row.unitKerja.trim(),
                         realisasi: 0,
                         status: 'Rencana',
-                        createdAt: Date.now(),
+                        createdAt: Date.now() + idx,
                         createdBy: currentUser.uid
                     });
                 }
@@ -1117,7 +1135,9 @@
             const unitFilter = document.getElementById('db-filter-unit').value;
 
             const filtered = procurementData.filter(item => {
-                const matchSearch = (item.namaBarang || '').toLowerCase().includes(search) ||
+                const noReg = getItemNoRegistrasi(item).toLowerCase();
+                const matchSearch = noReg.includes(search) ||
+                                    (item.namaBarang || '').toLowerCase().includes(search) ||
                                     (item.distributor || '').toLowerCase().includes(search) ||
                                     (item.unitKerja || '').toLowerCase().includes(search);
                 const matchUnit = !unitFilter || item.unitKerja === unitFilter;
@@ -1134,7 +1154,7 @@
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="9" class="py-12 text-center text-slate-400">
+                        <td colspan="10" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-folder-open text-3xl mb-2 block text-slate-300"></i>
                             <p class="text-sm font-medium">Tidak ada data rencana pembelanjaan ditemukan.</p>
                         </td>
@@ -1146,6 +1166,11 @@
             tbody.innerHTML = filtered.map((item, idx) => `
                 <tr class="hover:bg-slate-50 transition-colors">
                     <td class="py-3.5 px-4 text-center text-slate-500 text-xs font-medium">${idx + 1}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                            ${getItemNoRegistrasi(item)}
+                        </span>
+                    </td>
                     <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
                     <td class="py-3.5 px-4 font-semibold text-slate-800">${item.namaBarang}</td>
                     <td class="py-3.5 px-4 text-right text-slate-600 font-mono text-xs">${formatRupiah(item.hargaSatuan)}</td>
@@ -1237,7 +1262,15 @@
 
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana', id);
+                const existingItem = procurementData.find(i => i.id === id);
+                let updatedNoReg = existingItem ? getItemNoRegistrasi(existingItem) : generateNoRegistrasi(tanggalPengajuan);
+                if (existingItem && existingItem.tanggalPengajuan !== tanggalPengajuan) {
+                    const suffixPart = updatedNoReg.includes('-') ? '-' + updatedNoReg.split('-')[1] : '';
+                    updatedNoReg = generateNoRegistrasi(tanggalPengajuan) + suffixPart;
+                }
+
                 await updateDoc(docRef, {
+                    noRegistrasi: updatedNoReg,
                     tanggalPengajuan,
                     unitKerja,
                     namaBarang,
@@ -1314,7 +1347,7 @@
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="10" class="py-12 text-center text-slate-400">
+                        <td colspan="11" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-clipboard-check text-3xl mb-2 block text-slate-300"></i>
                             <p class="text-sm font-medium">Tidak ada data pada kategori status ini.</p>
                         </td>
@@ -1329,6 +1362,11 @@
                 return `
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="py-3 px-3 text-center text-slate-400 text-xs">${idx + 1}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                                ${getItemNoRegistrasi(item)}
+                            </span>
+                        </td>
                         <td class="py-3 px-3 text-slate-600 whitespace-nowrap text-xs">${formatDateID(item.tanggalPengajuan)}</td>
                         <td class="py-3 px-3 font-semibold text-slate-800">${item.namaBarang}</td>
                         <td class="py-3 px-3 text-right text-slate-600 font-mono text-xs">${formatRupiah(item.hargaSatuan)}</td>
@@ -1462,7 +1500,7 @@
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8" class="py-8 text-center text-slate-400 border border-slate-300">
+                        <td colspan="9" class="py-8 text-center text-slate-400 border border-slate-300">
                             Tidak ada data transaksi pada periode yang dipilih.
                         </td>
                     </tr>
@@ -1477,6 +1515,7 @@
                     return `
                         <tr>
                             <td class="py-2 px-3 border border-slate-300 text-center">${idx + 1}</td>
+                            <td class="py-2 px-3 border border-slate-300 font-mono font-semibold whitespace-nowrap">${getItemNoRegistrasi(item)}</td>
                             <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">${formatDateID(item.tanggalPengajuan)}</td>
                             <td class="py-2 px-3 border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
                             <td class="py-2 px-3 border border-slate-300">${item.unitKerja}</td>
