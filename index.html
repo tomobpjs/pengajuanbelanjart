@@ -824,6 +824,17 @@
             if (item.noRegistrasi) return item.noRegistrasi;
             return generateNoRegistrasi(item.tanggalPengajuan);
         };
+
+        // Utility: Toast Notification System
+        window.showToast = (message, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                error: 'bg-rose-50 border-rose-200 text-rose-800',
+                info: 'bg-slate-800 border-slate-700 text-white'
+            };
             const icons = {
                 success: 'fa-circle-check',
                 error: 'fa-circle-exclamation',
@@ -878,8 +889,12 @@
             } catch (error) {
                 console.error("Firebase Init Error:", error);
                 statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
-                statusText.textContent = "Mode Offline / Error";
-                showToast("Gagal terhubung ke server penyimpanan: " + error.message, "error");
+                statusText.textContent = "Gagal Terhubung";
+                if (error.code === 'auth/operation-not-allowed' || error.code === 'auth/admin-restricted-operation') {
+                    showToast("Aktifkan 'Anonymous Sign-in' di Firebase Console -> Authentication -> Sign-in method.", "error");
+                } else {
+                    showToast("Gagal terhubung ke Firebase: " + error.message, "error");
+                }
             }
         }
 
