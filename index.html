@@ -90,25 +90,25 @@
         #printable-area table.rekap-print-table td.col-no {
             width: 5%;
         }
-        #printable-area table.rekap-print-table th.col-noreg,
-        #printable-area table.rekap-print-table td.col-noreg {
-            width: 13%;
-        }
         #printable-area table.rekap-print-table th.col-tgl,
         #printable-area table.rekap-print-table td.col-tgl {
             width: 11%;
         }
         #printable-area table.rekap-print-table th.col-nama,
         #printable-area table.rekap-print-table td.col-nama {
-            width: 28%;
+            width: 24%;
         }
         #printable-area table.rekap-print-table th.col-unit,
         #printable-area table.rekap-print-table td.col-unit {
-            width: 12%;
+            width: 11%;
         }
         #printable-area table.rekap-print-table th.col-dist,
         #printable-area table.rekap-print-table td.col-dist {
             width: 12%;
+        }
+        #printable-area table.rekap-print-table th.col-ket,
+        #printable-area table.rekap-print-table td.col-ket {
+            width: 18%;
         }
         #printable-area table.rekap-print-table th.col-qty,
         #printable-area table.rekap-print-table td.col-qty {
@@ -366,7 +366,7 @@
                             <span><i class="fa-solid fa-arrows-left-right mr-1.5"></i>Geser tabel ke samping untuk mengisi kolom lainnya</span>
                         </div>
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse min-w-[1050px]">
+                            <table class="w-full text-left border-collapse min-w-[1250px]">
                                 <thead>
                                     <tr class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                         <th class="py-3.5 px-3 text-center w-12">No</th>
@@ -377,6 +377,7 @@
                                         <th class="py-3.5 px-3 w-44 bg-teal-50/50 text-teal-800">Total Harga (Otomatis)</th>
                                         <th class="py-3.5 px-3 w-48">Distributor / Vendor</th>
                                         <th class="py-3.5 px-3 w-44">Unit Kerja Pemohon <span class="text-rose-500">*</span></th>
+                                        <th class="py-3.5 px-3 min-w-[200px]">Keterangan / Alasan</th>
                                         <th class="py-3.5 px-3 text-center w-16">Hapus</th>
                                     </tr>
                                 </thead>
@@ -387,7 +388,7 @@
                                     <tr class="bg-slate-50 border-t-2 border-slate-200 font-semibold text-slate-800">
                                         <td colspan="5" class="py-4 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Grand Total Estimasi Pengajuan:</td>
                                         <td class="py-4 px-3 text-teal-700 font-bold text-base" id="excel-grand-total">Rp 0</td>
-                                        <td colspan="3" class="py-4 px-4 text-right">
+                                        <td colspan="4" class="py-4 px-4 text-right">
                                             <button onclick="addExcelRow()" class="text-xs text-teal-600 hover:text-teal-800 font-semibold inline-flex items-center gap-1">
                                                 <i class="fa-solid fa-circle-plus"></i> Baris Baru
                                             </button>
@@ -455,7 +456,7 @@
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between items-center">
                         <div class="relative w-full sm:w-80">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="db-search" onkeyup="renderDatabaseTable()" placeholder="Cari nama barang, distributor, unit..." class="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500">
+                            <input type="text" id="db-search" onkeyup="renderDatabaseTable()" placeholder="Cari nama barang, distributor, unit, alasan..." class="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500">
                         </div>
                         <div class="flex items-center gap-2 w-full sm:w-auto">
                             <select id="db-filter-unit" onchange="renderDatabaseTable()" class="w-full sm:w-48 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 bg-white">
@@ -467,7 +468,7 @@
                     <!-- Database Table -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse min-w-[1120px]">
+                            <table class="w-full text-left border-collapse min-w-[1300px]">
                                 <thead>
                                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                         <th class="py-3.5 px-4 w-12 text-center">No</th>
@@ -479,6 +480,7 @@
                                         <th class="py-3.5 px-4 text-right">Total Rencana</th>
                                         <th class="py-3.5 px-4">Distributor</th>
                                         <th class="py-3.5 px-4">Unit Kerja</th>
+                                        <th class="py-3.5 px-4">Keterangan / Alasan</th>
                                         <th class="py-3.5 px-4 text-center w-28">Aksi</th>
                                     </tr>
                                 </thead>
@@ -633,11 +635,11 @@
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
                                         <th class="col-no border border-slate-300 text-center">No</th>
-                                        <th class="col-noreg border border-slate-300">No.Reg</th>
                                         <th class="col-tgl border border-slate-300">Tanggal</th>
                                         <th class="col-nama border border-slate-300">Nama Barang</th>
                                         <th class="col-unit border border-slate-300">Unit Kerja</th>
                                         <th class="col-dist border border-slate-300">Distributor</th>
+                                        <th class="col-ket border border-slate-300">Keterangan / Alasan</th>
                                         <th class="col-qty border border-slate-300 text-center">Qty</th>
                                         <th class="col-rencana border border-slate-300 text-right">Estimasi (Rp)</th>
                                     </tr>
@@ -1058,7 +1060,8 @@
                 hargaSatuan: '',
                 jumlah: 1,
                 distributor: '',
-                unitKerja: ''
+                unitKerja: '',
+                keterangan: ''
             };
         }
 
@@ -1130,6 +1133,9 @@
                         <td class="p-1.5">
                             <input type="text" value="${row.unitKerja}" oninput="updateExcelCell('${row.id}', 'unitKerja', this.value)" placeholder="Contoh: IGD / RM / Umum" class="excel-input text-slate-700">
                         </td>
+                        <td class="p-1.5">
+                            <input type="text" value="${row.keterangan || ''}" oninput="updateExcelCell('${row.id}', 'keterangan', this.value)" placeholder="Alasan / keterangan..." class="excel-input text-slate-700">
+                        </td>
                         <td class="p-1.5 text-center">
                             <button onclick="removeExcelRow('${row.id}')" title="Hapus Baris" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors">
                                 <i class="fa-solid fa-trash-can text-xs"></i>
@@ -1189,6 +1195,7 @@
                         totalHarga: hargaSatuan * jumlah,
                         distributor: row.distributor.trim() || '-',
                         unitKerja: row.unitKerja.trim(),
+                        keterangan: (row.keterangan || '').trim() || '-',
                         realisasi: 0,
                         status: 'Rencana',
                         createdAt: Date.now() + idx,
@@ -1221,7 +1228,8 @@
                 const matchSearch = noReg.includes(search) ||
                                     (item.namaBarang || '').toLowerCase().includes(search) ||
                                     (item.distributor || '').toLowerCase().includes(search) ||
-                                    (item.unitKerja || '').toLowerCase().includes(search);
+                                    (item.unitKerja || '').toLowerCase().includes(search) ||
+                                    (item.keterangan || '').toLowerCase().includes(search);
                 const matchUnit = !unitFilter || item.unitKerja === unitFilter;
                 return matchSearch && matchUnit;
             });
@@ -1236,7 +1244,7 @@
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="10" class="py-12 text-center text-slate-400">
+                        <td colspan="11" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-folder-open text-3xl mb-2 block text-slate-300"></i>
                             <p class="text-sm font-medium">Tidak ada data rencana pembelanjaan ditemukan.</p>
                         </td>
@@ -1264,6 +1272,7 @@
                             ${item.unitKerja}
                         </span>
                     </td>
+                    <td class="py-3.5 px-4 text-slate-600 text-xs">${item.keterangan || '-'}</td>
                     <td class="py-3.5 px-4 text-center whitespace-nowrap">
                         <button onclick="openEditModal('${item.id}')" title="Edit Rencana" class="text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-colors mr-1">
                             <i class="fa-solid fa-pen-to-square"></i>
@@ -1321,6 +1330,10 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Distributor / Vendor</label>
                         <input type="text" id="edit-distributor" value="${item.distributor || ''}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Alasan</label>
+                        <input type="text" id="edit-keterangan" value="${item.keterangan && item.keterangan !== '-' ? item.keterangan : ''}" placeholder="Alasan / keterangan pengajuan..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500">
+                    </div>
                     <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
                         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50">Batal</button>
                         <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-md">Simpan Perubahan</button>
@@ -1341,6 +1354,7 @@
             const hargaSatuan = Number(document.getElementById('edit-harga').value);
             const jumlah = Number(document.getElementById('edit-jumlah').value);
             const distributor = document.getElementById('edit-distributor').value.trim() || '-';
+            const keterangan = document.getElementById('edit-keterangan').value.trim() || '-';
 
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'logistik_rencana', id);
@@ -1359,7 +1373,8 @@
                     hargaSatuan,
                     jumlah,
                     totalHarga: hargaSatuan * jumlah,
-                    distributor
+                    distributor,
+                    keterangan
                 });
                 closeModal();
                 showToast("Data rencana berhasil diperbarui!", "success");
@@ -1594,11 +1609,11 @@
                     return `
                         <tr>
                             <td class="col-no border border-slate-300 text-center">${idx + 1}</td>
-                            <td class="col-noreg border border-slate-300 font-mono font-semibold">${getItemNoRegistrasi(item)}</td>
                             <td class="col-tgl border border-slate-300">${formatDateID(item.tanggalPengajuan)}</td>
                             <td class="col-nama border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
                             <td class="col-unit border border-slate-300">${item.unitKerja}</td>
                             <td class="col-dist border border-slate-300">${item.distributor || '-'}</td>
+                            <td class="col-ket border border-slate-300">${item.keterangan || '-'}</td>
                             <td class="col-qty border border-slate-300 text-center">${item.jumlah}</td>
                             <td class="col-rencana border border-slate-300 text-right">${formatRupiah(rencana)}</td>
                         </tr>
