@@ -90,25 +90,21 @@
         #printable-area table.rekap-print-table td.col-no {
             width: 5%;
         }
-        #printable-area table.rekap-print-table th.col-tgl,
-        #printable-area table.rekap-print-table td.col-tgl {
-            width: 11%;
-        }
         #printable-area table.rekap-print-table th.col-nama,
         #printable-area table.rekap-print-table td.col-nama {
-            width: 24%;
+            width: 28%;
         }
         #printable-area table.rekap-print-table th.col-unit,
         #printable-area table.rekap-print-table td.col-unit {
-            width: 11%;
+            width: 13%;
         }
         #printable-area table.rekap-print-table th.col-dist,
         #printable-area table.rekap-print-table td.col-dist {
-            width: 12%;
+            width: 13%;
         }
         #printable-area table.rekap-print-table th.col-ket,
         #printable-area table.rekap-print-table td.col-ket {
-            width: 18%;
+            width: 21%;
         }
         #printable-area table.rekap-print-table th.col-qty,
         #printable-area table.rekap-print-table td.col-qty {
@@ -118,7 +114,7 @@
         }
         #printable-area table.rekap-print-table th.col-rencana,
         #printable-area table.rekap-print-table td.col-rencana {
-            width: 14%;
+            width: 15%;
         }
 
         /* Print Media Query for Clean Report Output */
@@ -635,7 +631,6 @@
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
                                         <th class="col-no border border-slate-300 text-center">No</th>
-                                        <th class="col-tgl border border-slate-300">Tanggal</th>
                                         <th class="col-nama border border-slate-300">Nama Barang</th>
                                         <th class="col-unit border border-slate-300">Unit Kerja</th>
                                         <th class="col-dist border border-slate-300">Distributor</th>
@@ -649,7 +644,7 @@
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-slate-100 font-bold text-slate-900">
-                                        <td colspan="7" class="border border-slate-300 text-right uppercase">Total Keseluruhan :</td>
+                                        <td colspan="6" class="border border-slate-300 text-right uppercase">Total Keseluruhan :</td>
                                         <td class="col-rencana border border-slate-300 text-right" id="rekap-foot-rencana">Rp 0</td>
                                     </tr>
                                 </tfoot>
@@ -1596,7 +1591,7 @@
             if (filtered.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8" class="py-8 text-center text-slate-400 border border-slate-300">
+                        <td colspan="7" class="py-8 text-center text-slate-400 border border-slate-300">
                             Tidak ada data transaksi pada periode yang dipilih.
                         </td>
                     </tr>
@@ -1609,7 +1604,6 @@
                     return `
                         <tr>
                             <td class="col-no border border-slate-300 text-center">${idx + 1}</td>
-                            <td class="col-tgl border border-slate-300">${formatDateID(item.tanggalPengajuan)}</td>
                             <td class="col-nama border border-slate-300 font-medium text-slate-800">${item.namaBarang}</td>
                             <td class="col-unit border border-slate-300">${item.unitKerja}</td>
                             <td class="col-dist border border-slate-300">${item.distributor || '-'}</td>
